@@ -8,6 +8,7 @@ import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.content.res.ColorStateList;
+import android.media.AudioManager;
 import android.media.projection.MediaProjectionManager;
 import android.os.Bundle;
 import android.view.*;
@@ -25,6 +26,7 @@ public final class MainActivity extends Activity implements AudioEngine.Sink {
     private WebView monitor;
     private LanServer server;
     private AudioEngine audio;
+    private volatile AlarmPlayer local;
     private int network;
 
     private int dp(int size) { return Math.round(size * getResources().getDisplayMetrics().density); }
@@ -305,13 +307,29 @@ public final class MainActivity extends Activity implements AudioEngine.Sink {
         } else if (code == LIVE) {
             monitor.loadUrl("about:blank");
             monitor.setVisibility(View.GONE);
-            notice.setText("Live · Isola l’audio originale con cuffie cablate. Alcune app bloccano la cattura.");
+            notice.setText("Live · Abbassa a zero il volume Media: il master suona in sincrono sul volume Sveglia (tasti volume). Alcune app bloccano la cattura.");
             audio.capture(data);
+            // After capture(): it calls stop(), whose reset() closes any previous local player.
+            if (audio.pending()) {
+                local = new AlarmPlayer();
+                setVolumeControlStream(AudioManager.STREAM_ALARM);
+            }
         }
     }
 
-    public void frame(byte[] packet) { server.frame(packet); }
-    public void reset() { server.reset(); }
+    public void frame(byte[] packet) {
+        server.frame(packet);
+        AlarmPlayer player = local;
+        if (player != null) player.frame(packet);
+    }
+
+    public void reset() {
+        server.reset();
+        AlarmPlayer player = local;
+        local = null;
+        if (player != null) player.close();
+        runOnUiThread(() -> setVolumeControlStream(AudioManager.USE_DEFAULT_STREAM_TYPE));
+    }
     public void message(String text) { runOnUiThread(() -> notice.setText(text)); }
 
     @Override protected void onDestroy() {

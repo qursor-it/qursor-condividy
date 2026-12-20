@@ -49,4 +49,6 @@ e permette di programmare direttamente i campioni in Web Audio. WebSocket
 mantiene l'ordine, ma una ritrasmissione può ritardare anche i blocchi
 successivi. Il margine di 650 ms assorbe il jitter e lascia spazio al trim.
 L'audio originale di un'app catturata dal vivo precede la riproduzione
-distribuita. Va isolato acusticamente durante la prova.
+distribuita. Il master lo silenzia con il volume Media a zero e riproduce
+gli stessi blocchi con un AudioTrack sul canale Sveglia, puntando a
+`timestamp` sul proprio orologio tramite AudioTimestamp.

@@ -46,9 +46,9 @@
 <details>
 <summary><strong>Come usare Live ed evitare l’eco</strong></summary>
 
-Premi **Live**, autorizza la registrazione audio e la proiezione richiesta da Android, poi avvia la musica nell’altra app. Il servizio acquisisce l’audio riprodotto tramite AudioPlaybackCapture, esclude il proprio UID e non trasmette video. Il monitor del master viene disattivato. Per fermare la cattura torna in Condividy e premi Stop.
+Premi **Live**, autorizza la registrazione audio e la proiezione richiesta da Android, poi avvia la musica nell’altra app. Il servizio acquisisce l’audio riprodotto tramite AudioPlaybackCapture, esclude il proprio UID e non trasmette video. Il monitor web del master viene disattivato e il master riproduce la propria copia sul volume Sveglia, con gli stessi tempi dei client. Per fermare la cattura torna in Condividy e premi Stop.
 
-L’uscita originale precede i client di circa 650 ms più la latenza di acquisizione. Isolala con cuffie cablate e usa almeno due ricevitori. Non è possibile ritardare da qui l’altoparlante di un’altra app. Alcune app o tracce protette possono fornire solo silenzio. Dopo tre secondi di zeri il master avvisa, ma non può distinguere una pausa da una restrizione. Passa a File o Click.
+L’uscita originale dell’altra app precede i client di circa 650 ms più la latenza di acquisizione. Abbassa a zero il volume Media del master: la cattura non dipende da quel volume, quindi i client continuano a ricevere l’audio mentre il master suona in sincrono dal canale Sveglia. Durante Live i tasti volume regolano la Sveglia. Su alcuni telefoni i volumi possono essere collegati: in quel caso isola l’originale con cuffie cablate. Alcune app o tracce protette possono fornire solo silenzio. Dopo tre secondi di zeri il master avvisa, ma non può distinguere una pausa da una restrizione. Passa a File o Click.
 
 </details>
 
