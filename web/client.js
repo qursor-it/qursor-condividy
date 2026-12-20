@@ -8,6 +8,7 @@ const slider = document.querySelector('#trim')
 const value = document.querySelector('#value')
 const pending = new Set()
 const wave = document.querySelector('#wave')
+const now = document.querySelector('#now'), cover = document.querySelector('#cover')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const queue = []
 let audio, gain, socket, clock, scheduler, timer, lastPong, wake
@@ -115,6 +116,17 @@ function connect() {
     let msg
     try { msg = JSON.parse(data) } catch { return }
     if (msg?.type === 'reset') flush()
+    if (msg?.type === 'now') {
+      document.querySelector('#title').textContent = typeof msg.title === 'string' ? msg.title : ''
+      document.querySelector('#artist').textContent = typeof msg.artist === 'string' ? msg.artist : ''
+      now.hidden = !msg.title
+      cover.hidden = true // the matching cover message follows
+    }
+    if (msg?.type === 'cover') {
+      const ok = typeof msg.data === 'string' && /^[A-Za-z0-9+/=]{1,200000}$/.test(msg.data)
+      if (ok) cover.src = 'data:image/jpeg;base64,' + msg.data
+      cover.hidden = !ok || now.hidden
+    }
     if (msg?.type === 'adjust' && Number.isFinite(msg.trim) && Math.abs(msg.trim) <= 200) {
       adjust(msg.trim)
       report()

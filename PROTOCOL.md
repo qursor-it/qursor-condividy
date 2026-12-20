@@ -19,6 +19,7 @@ monotoni, con origine indipendente su ciascun dispositivo.
 | Client → server | `{"type":"status","state":"playing","rtt":4,"offset":4700,"trim":-8,"latency":32,"volume":0.8,"name":"Pixel 7"}` | Stato, andata e ritorno, scarto tra orologi, regolazione manuale, latenza di uscita stimata in ms, volume locale (0–1) e nome breve del dispositivo (max 24 caratteri). `volume` e `name` sono facoltativi |
 | Server → client | `{"type":"reset"}` | Annullare i blocchi audio già programmati |
 | Server → singolo client | `{"type":"volume","value":0.8}` | Volume da 0 a 1, applicato dal client con un GainNode e conservato solo in memoria |
+| Server → client | `{"type":"now","title":"…","artist":"…"}` e `{"type":"cover","data":"<JPEG base64>"}` | Brano in riproduzione (senza `title` = niente) e copertina max 320 px e 150 kB, senza `data` se manca. Inviati a ogni cambio e a chi si connette |
 | Server → singolo client | `{"type":"adjust","trim":-8.3}` | Trim assoluto fra −200 e +200 ms, confermato dal successivo status |
 
 Durante la calibrazione il server invia singoli blocchi PCM al master e al client selezionato, alternati a distanza di 600 ms. Il segnale del master sale da 1 a 4 kHz, quello del client scende da 4 a 1 kHz. Durano 20 ms ciascuno, seguiti da 20 ms di silenzio. La registrazione del microfono non fa parte del protocollo.

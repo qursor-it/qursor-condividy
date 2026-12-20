@@ -28,8 +28,8 @@
 ## Provalo subito
 
 1. **Prepara il master.** [Scarica l’APK firmato](https://github.com/qursor-it/condividy/releases/latest/download/Condividy.apk) su Android 10 o successivo. Collega tutti allo stesso Wi-Fi oppure attiva l’hotspot del master prima di aprire l’app. Funziona anche senza Internet. Al primo avvio quattro schermate spiegano l’essenziale, poi una guida in cinque gesti.
-2. **Invita i satelliti.** Tocca il centro dell’orbita: compare il QR. Ogni telefono lo inquadra con Chrome o Safari e tocca **Ascolta**. Tieni premuto il QR per ingrandirlo o copiare il link.
-3. **Scegli la musica.** Scorri in su e scegli **App**, **File**, **Link** o **Click** (metronomo a 120 BPM). Sul master il volume si regola dalla **Sveglia**.
+2. **Invita i satelliti.** Tocca **Invita** in alto: compare il QR. Ogni telefono lo inquadra con Chrome o Safari e tocca **Ascolta**. Tieni premuto il QR per ingrandirlo o copiare il link.
+3. **Scegli la musica.** Tocca il centro o scorri in su e scegli **App**, **File**, **Link** o **Click** (metronomo a 120 BPM). Mentre suona, il centro mette in pausa e riprende; **Stop** è sotto l’orbita. Sul master il volume si regola dalla **Sveglia**.
 4. **Allinea e distribuisci.** Se senti un doppio colpo, tieni premuto il centro con due dita per [calibrare](#calibrazione). Trascina un satellite a sinistra o a destra per lo stereo, allontanalo dal centro per abbassarlo.
 
 > [!IMPORTANT]
@@ -43,6 +43,8 @@
 | **File** | Uno o più brani locali in coda (MP3, AAC, WAV…), con Pausa, Avanti e Stop |
 | **Link** | Web radio o podcast da un URL http/https diretto |
 | **App** | Audio di un’altra app che consente la cattura (Spotify, YouTube…) |
+
+I satelliti mostrano titolo, artista e copertina del brano in alto, sotto il loro nome. Con **File** vengono dai tag del file. Con **App** da ciò che l’altra app sta riproducendo, ma Android lo concede solo con l’**accesso alle notifiche**: Condividy lo chiede una volta, quando avvii App, e legge solo i dati del brano. Senza il permesso Live funziona lo stesso, senza titolo. Per le web radio non viene mostrato il titolo del brano.
 
 Per suonare pulito sugli altoparlanti dei telefoni, master e satelliti applicano la stessa catena: taglio sotto 60 Hz per proteggere l’altoparlante, +3 dB sui bassi intorno a 140 Hz, −3 dB sugli acuti sopra 4 kHz e picchi ammorbiditi invece che tagliati. Non usa compressori con anticipo, quindi non sposta la sincronia. Fino a 8 satelliti l’audio viaggia senza compressione; oltre, passa all’ADPCM per risparmiare banda.
 
@@ -60,7 +62,7 @@ L’uscita originale dell’altra app precede la riproduzione sincronizzata di c
 <details>
 <summary><strong>Il QR non funziona, la musica si interrompe o l’APK non si installa?</strong></summary>
 
-- **Rete sbagliata.** Tocca il centro e poi l’indirizzo IP sotto l’orbita e scegli l’indirizzo della rete condivisa. Evita reti ospiti con isolamento fra client e controlla la porta TCP 8787.
+- **Rete sbagliata.** Tocca **Invita** e poi l’indirizzo IP sotto l’orbita e scegli l’indirizzo della rete condivisa. Evita reti ospiti con isolamento fra client e controlla la porta TCP 8787.
 - **Hotspot senza Internet.** Resta collegato al Wi-Fi anche se il telefono propone di passare alla rete mobile. Se necessario, disattiva temporaneamente dati mobili e VPN.
 - **Audio sospeso.** Tieni la pagina visibile e lo schermo acceso. Il browser tenta di riconnettersi allo stesso URL. Dove il browser lo consente, la pagina tiene lo schermo acceso da sola. Dopo un blocco, tocca di nuovo **Ascolta**. Ricalibra se cambi uscita.
 - **Installazione.** Se hai già installato la build debug, disinstallala prima di passare alla versione firmata.

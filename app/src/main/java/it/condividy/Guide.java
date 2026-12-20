@@ -9,7 +9,7 @@ import android.view.View;
 
 // Dimmed overlay that demonstrates one gesture at a time; tap advances.
 final class Guide extends View {
-    private static final String[] TEXT = {"Tocca il centro e fai inquadrare il QR.", "Scorri in su e scegli la musica.",
+    private static final String[] TEXT = {"Tocca Invita e fai inquadrare il QR.", "Scorri in su, o tocca il centro, e scegli la musica.",
             "I tasti volume regolano la Sveglia.", "Tieni premuto il centro con due dita: allinea con il microfono.",
             "Trascina un satellite: sinistra, destra o più lontano per abbassarlo."};
 
@@ -70,15 +70,17 @@ final class Guide extends View {
         c.drawColor(0x8c050506);
         float pulse = (float) Math.sin(Math.PI * t);
         switch (step) {
-            case 0:
+            case 0: {
+                float ix = orbit.invite().centerX(), iy = orbit.invite().centerY();
                 p.setStyle(Paint.Style.STROKE);
                 p.setStrokeWidth(dp * 1.5f);
                 p.setColor(0xffffffff);
                 p.setAlpha((int) (140 * (1 - t)));
-                c.drawCircle(cx, cy, dp * 17 + t * dp * 40, p);
+                c.drawCircle(ix, iy, dp * 17 + t * dp * 40, p);
                 p.setStyle(Paint.Style.FILL);
-                finger(c, cx, cy, 1 - .15f * pulse, 1);
+                finger(c, ix, iy, 1 - .15f * pulse, 1);
                 break;
+            }
             case 1: {
                 float y0 = h - dp * 70, y = y0 - t * dp * 190;
                 trail(c, cx, y0, cx, y);

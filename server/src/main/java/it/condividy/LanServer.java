@@ -94,6 +94,32 @@ public final class LanServer extends NanoWSD {
 
     static final int CLEAN_PEERS = 8;
 
+    private volatile String nowJson = nowJson(null, null), coverJson = coverJson(null);
+
+    /** What is playing, for the satellites: title (null = nothing), artist and a small JPEG cover. */
+    public void now(String title, String artist, byte[] cover) {
+        nowJson = nowJson(title, artist);
+        coverJson = coverJson(title == null ? null : cover);
+        for (Peer p : peers) p.sendNow();
+    }
+
+    static String nowJson(String title, String artist) {
+        JsonObject o = new JsonObject();
+        o.addProperty("type", "now");
+        if (title != null && !title.isBlank()) o.addProperty("title", cap(title, 120));
+        if (title != null && !title.isBlank() && artist != null && !artist.isBlank()) o.addProperty("artist", cap(artist, 120));
+        return o.toString();
+    }
+
+    static String coverJson(byte[] jpeg) {
+        JsonObject o = new JsonObject();
+        o.addProperty("type", "cover");
+        if (jpeg != null && jpeg.length > 0 && jpeg.length <= 150_000) o.addProperty("data", Base64.getEncoder().encodeToString(jpeg));
+        return o.toString();
+    }
+
+    private static String cap(String s, int n) { s = s.trim(); return s.length() > n ? s.substring(0, n - 1) + "…" : s; }
+
     /** Uncompressed mono wire packet (3848 bytes), same layout as calibration packets. */
     public static byte[] pcm(double pts, short[] mono) {
         ByteBuffer out = ByteBuffer.allocate(3848).order(ByteOrder.LITTLE_ENDIAN).putDouble(pts);
@@ -160,7 +186,20 @@ public final class LanServer extends NanoWSD {
             name = host;
         }
 
-        protected void onOpen() { peers.add(this); }
+        protected void onOpen() {
+            peers.add(this);
+            sendNow();
+        }
+
+        void sendNow() {
+            writer.execute(() -> {
+                try {
+                    send(nowJson);
+                    send(coverJson);
+                } catch (IOException e) { onException(e); }
+            });
+        }
+
         protected void onClose(WebSocketFrame.CloseCode code, String reason, boolean remote) {
             peers.remove(this);
             writer.shutdownNow();

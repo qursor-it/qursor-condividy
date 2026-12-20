@@ -28,9 +28,9 @@ final class OrbitView extends View {
 
     static final int BG = 0xff050506, FG = 0xfff5f5f7, MUTED = 0xff77777f, MINT = 0xff78f3c1, VIOLET = 0xff8f7bff, CYAN = 0xff5fd6ff;
     private static final float MAXD = 1.35f, MIND = .55f;
-    private static final int NONE = 0, DOT = 1, CORE = 2, SWIPE = 3, ARC = 4, MULTI = 5, DONE = 6, HELP = 7, PANEL = 8, VOL = 9;
+    private static final int NONE = 0, DOT = 1, CORE = 2, SWIPE = 3, ARC = 4, MULTI = 5, DONE = 6, HELP = 7, PANEL = 8, VOL = 9, INVITE = 10;
     private static final int A_QR = 0x01000001, A_MUSIC = 0x01000002, A_CAL = 0x01000003, A_HELP = 0x01000004, A_SAT = 0x01000100,
-            A_CH = 0x01000200, A_UP = 0x01000210, A_DOWN = 0x01000211, A_CLOSE = 0x01000212;
+            A_CH = 0x01000200, A_UP = 0x01000210, A_DOWN = 0x01000211, A_CLOSE = 0x01000212, A_PLAY = 0x01000005, A_STOP = 0x01000006;
     private static final String[] CH_NAME = {"Sinistra", "Stereo", "Destra"};
     private static final char[] CH = {'L', 'S', 'R'};
     private static final String[] SRC = {"App", "File", "Link", "Click"};
@@ -45,7 +45,7 @@ final class OrbitView extends View {
             coreG = new RadialGradient(-.3f, -.4f, 1.5f, MINT, VIOLET, Shader.TileMode.CLAMP);
     private final Map<String, float[]> mem = new LinkedHashMap<>(); // remembered per host
     private final List<Sat> sats = new ArrayList<>();
-    private final RectF rect = new RectF(), ipRect = new RectF(), playRect = new RectF(), nextRect = new RectF(), stopRect = new RectF();
+    private final RectF rect = new RectF(), ipRect = new RectF(), inviteRect = new RectF(), nextRect = new RectF(), stopRect = new RectF();
     private final Path path = new Path();
     private final int slop;
     private float cx, cy, R, qrT, arcT, panelT, lvl;
@@ -96,6 +96,7 @@ final class OrbitView extends View {
     float cx() { return cx; }
     float cy() { return cy; }
     float ring() { return R; }
+    RectF invite() { return inviteRect; }
     void setGuide(boolean on) { hudHidden = on; invalidate(); }
     void setMessage(String m) { message = m; invalidate(); }
     void setQr(Bitmap b, String address) { qr = b; ip = address; invalidate(); }
@@ -209,6 +210,7 @@ final class OrbitView extends View {
             p.setStyle(Paint.Style.FILL);
             text(c, "?", w - dp * 28, dp * 28 + 4 * sp, 12, MUTED, 2, Paint.Align.CENTER, 0);
         }
+        pill(c, inviteRect, qrT < .5f ? "Invita" : "Chiudi", dp * 16, dp * 8);
         if (arcT > 0) drawArc(c, w, h);
         if (panelT > 0) drawPanel(c, w, h);
         if (playing || lvl > .01f) postInvalidateOnAnimation();
@@ -308,7 +310,13 @@ final class OrbitView extends View {
             p.setColor(BG);
             p.setAlpha((int) (255 * (1 - qrT * 2)));
             float s = r * .42f;
-            if (now != null && !paused) {
+            if (now == null) { // nothing loaded: the centre picks the music
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(dp * 2.5f);
+                drawGlyph(c, 1, cx, cy, s);
+                p.setStyle(Paint.Style.FILL);
+                p.setStrokeWidth(dp);
+            } else if (!paused) {
                 c.drawRoundRect(cx - s * .75f, cy - s, cx - s * .2f, cy + s, dp * 2, dp * 2, p);
                 c.drawRoundRect(cx + s * .2f, cy - s, cx + s * .75f, cy + s, dp * 2, dp * 2, p);
             } else {
@@ -323,10 +331,22 @@ final class OrbitView extends View {
         p.setAlpha(255);
     }
 
+    // Rounded 48 dp button; returns its right edge.
+    private float pill(Canvas c, RectF hit, String label, float x, float y) {
+        tp.setTypeface(Typeface.DEFAULT);
+        tp.setTextSize(14 * sp);
+        tp.setLetterSpacing(0);
+        hit.set(x, y, x + tp.measureText(label) + dp * 36, y + dp * 48);
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0xff1c1c22);
+        c.drawRoundRect(hit, dp * 24, dp * 24, p);
+        text(c, label, hit.centerX(), hit.centerY() + 5 * sp, 14, FG, 0, Paint.Align.CENTER, 0);
+        return hit.right;
+    }
+
     private void drawHud(Canvas c, float x, float y, float w) {
         float avail = w - 2 * x;
         ipRect.setEmpty();
-        playRect.setEmpty();
         nextRect.setEmpty();
         stopRect.setEmpty();
         int n = sats.size() - 1;
@@ -334,7 +354,7 @@ final class OrbitView extends View {
             text(c, "Inquadra per ascoltare", x, y, 18, FG, 1, Paint.Align.LEFT, -.02f);
             y += dp * 24;
         } else {
-            text(c, n == 0 ? "Nessun satellite. Tocca il centro per invitare." : n + (n == 1 ? " satellite" : " satelliti") + ", in sync",
+            text(c, n == 0 ? "Nessun satellite. Tocca Invita." : n + (n == 1 ? " satellite" : " satelliti") + ", in sync",
                     x, y, 18, FG, 1, Paint.Align.LEFT, -.02f);
             y += dp * 24;
             if (n == 0) y += dp * 20;
@@ -348,24 +368,14 @@ final class OrbitView extends View {
             ipRect.set(0, y - dp * 26, w, y + dp * 18);
             y += dp * 28;
         }
-        if (now != null && qrT <= .5f) {
+        if (now != null) {
             tp.setTextSize(13 * sp);
             tp.setTypeface(Typeface.DEFAULT);
             text(c, TextUtils.ellipsize("♪ " + now, tp, avail, TextUtils.TruncateAt.END).toString(), x, y, 13, 0xffc9c9d0, 0, Paint.Align.LEFT, 0);
-            y += dp * 28;
-            String a = paused ? "▶ Riprendi" : "❚❚ Pausa", b = "⏭ Avanti";
-            text(c, a, x, y, 13, MINT, 0, Paint.Align.LEFT, 0);
-            float aw = tp.measureText(a);
-            playRect.set(x - dp * 8, y - dp * 28, x + aw + dp * 12, y + dp * 16);
-            if (canNext) {
-                float bx = x + aw + dp * 28;
-                text(c, b, bx, y, 13, MINT, 0, Paint.Align.LEFT, 0);
-                nextRect.set(bx - dp * 12, y - dp * 28, bx + tp.measureText(b) + dp * 12, y + dp * 16);
-            }
-            float sx = (canNext ? nextRect.right : playRect.right) + dp * 16;
-            text(c, "■ Stop", sx, y, 13, MUTED, 0, Paint.Align.LEFT, 0);
-            stopRect.set(sx - dp * 12, y - dp * 28, sx + tp.measureText("■ Stop") + dp * 12, y + dp * 16);
             y += dp * 14;
+            float bx = pill(c, stopRect, "■  Stop", x, y) + dp * 10;
+            if (canNext) pill(c, nextRect, "Avanti  ⏭", bx, y);
+            y += dp * 62;
         }
         if (message != null && !message.isEmpty()) {
             tp.setTypeface(Typeface.MONOSPACE);
@@ -557,6 +567,9 @@ final class OrbitView extends View {
             return;
         }
         if (arcT > .5f) { mode = ARC; return; }
+        if (inviteRect.contains(x, y)) { mode = INVITE; return; }
+        // Buttons win over the swipe area, which can overlap them on short screens.
+        if (stopRect.contains(x, y) || nextRect.contains(x, y)) return;
         if (Math.hypot(x - (getWidth() - dp * 28), y - dp * 28) < dp * 26) { mode = HELP; return; }
         Sat s = hit(x, y);
         if (s != null) {
@@ -623,7 +636,8 @@ final class OrbitView extends View {
             if (y < getHeight() - panelH()) close();
             else for (int i = 0; i < 3; i++) if (chRect[i].contains(x, y)) set(panel, CH[i], volumeOf(panel.pos[1]));
         }
-        else if (m == CORE && !moved) animQr(qrT < .5f ? 1 : 0);
+        else if (m == CORE && !moved) core();
+        else if (m == INVITE && !moved) animQr(qrT < .5f ? 1 : 0);
         else if (m == HELP && !moved) host.help();
         else if (m == SWIPE) animArc(arcT > .3f ? 1 : 0);
         else if (m == ARC && !moved) {
@@ -633,10 +647,16 @@ final class OrbitView extends View {
             if (o >= 0) host.source(o);
         } else if (m == NONE && !moved) {
             if (ipRect.contains(x, y)) host.cycleNetwork();
-            else if (playRect.contains(x, y)) host.playPause();
             else if (nextRect.contains(x, y)) host.next();
             else if (stopRect.contains(x, y)) host.stop();
         }
+    }
+
+    // The centre does what its icon shows: close the QR, pick music, or play/pause.
+    private void core() {
+        if (qrT > .5f) animQr(0);
+        else if (now == null) animArc(1);
+        else host.playPause();
     }
 
     private void push(Sat s) { host.sat(s.key, channelOf(s.pos[0]), volumeOf(s.pos[1])); }
@@ -652,6 +672,10 @@ final class OrbitView extends View {
     @Override public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
         super.onInitializeAccessibilityNodeInfo(info);
         info.addAction(new AccessibilityNodeInfo.AccessibilityAction(A_QR, "Mostra o nascondi il QR"));
+        if (now != null) {
+            info.addAction(new AccessibilityNodeInfo.AccessibilityAction(A_PLAY, paused ? "Riprendi" : "Pausa"));
+            info.addAction(new AccessibilityNodeInfo.AccessibilityAction(A_STOP, "Stop"));
+        }
         info.addAction(new AccessibilityNodeInfo.AccessibilityAction(A_MUSIC, "Scegli la musica"));
         info.addAction(new AccessibilityNodeInfo.AccessibilityAction(A_CAL, "Calibra con il microfono"));
         info.addAction(new AccessibilityNodeInfo.AccessibilityAction(A_HELP, "Guida"));
@@ -667,6 +691,8 @@ final class OrbitView extends View {
 
     @Override public boolean performAccessibilityAction(int action, Bundle args) {
         if (action == A_QR) animQr(qrT < .5f ? 1 : 0);
+        else if (action == A_PLAY) host.playPause();
+        else if (action == A_STOP) host.stop();
         else if (action == A_MUSIC) animArc(1);
         else if (action == A_CAL) host.calibrate();
         else if (action == A_HELP) host.help();

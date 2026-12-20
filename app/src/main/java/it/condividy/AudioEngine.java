@@ -29,7 +29,9 @@ final class AudioEngine {
     private boolean paused;
     private int pauses;
     private volatile boolean skip;
+    static final String LIVE = "Da un’app";
     private volatile String label;
+    private volatile Uri track; // file being played, for its tags
 
     AudioEngine(Context context, Sink sink) {
         this.context = context;
@@ -44,6 +46,7 @@ final class AudioEngine {
         projection = null;
         paused = false;
         label = null;
+        track = null;
         if (CaptureService.owner == this) {
             CaptureService.owner = null;
             context.stopService(new Intent(context, CaptureService.class));
@@ -58,7 +61,7 @@ final class AudioEngine {
         worker = new Thread(() -> {
             try {
                 source.play(new Stream());
-                synchronized (this) { if (worker == Thread.currentThread()) label = null; }
+                synchronized (this) { if (worker == Thread.currentThread()) { label = null; track = null; } }
                 report("Fine traccia");
             } catch (InterruptedException stopped) {
                 Thread.currentThread().interrupt();
@@ -97,7 +100,7 @@ final class AudioEngine {
         start(null, stream -> {
             for (Uri uri : queue) {
                 skip = false;
-                setLabel(displayName(uri));
+                setLabel(displayName(uri), uri);
                 decode(uri, stream);
                 if (skip) stream.restart();
             }
@@ -128,8 +131,10 @@ final class AudioEngine {
 
     String nowPlaying() { return label; }
 
-    private synchronized void setLabel(String text) {
-        if (worker == Thread.currentThread()) label = text;
+    Uri nowUri() { return track; }
+
+    private synchronized void setLabel(String text, Uri uri) {
+        if (worker == Thread.currentThread()) { label = text; track = uri; }
     }
 
     private String displayName(Uri uri) {
@@ -175,7 +180,7 @@ final class AudioEngine {
                 }
             }
         }, main());
-        start("Da un’app", stream -> record(session, stream));
+        start(LIVE, stream -> record(session, stream));
     }
 
     private void record(MediaProjection session, Stream stream) throws Exception {

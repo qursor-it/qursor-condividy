@@ -30,6 +30,7 @@ public final class MainActivity extends Activity implements AudioEngine.Sink, Or
     private LanServer server;
     private AudioEngine audio;
     private AlarmPlayer alarm;
+    private NowPlaying nowPlaying;
     private Bitmap qrImage;
     private String qrHost;
     private boolean queue;
@@ -61,6 +62,7 @@ public final class MainActivity extends Activity implements AudioEngine.Sink, Or
         root.addView(orbit, -1, -1);
         alarm = new AlarmPlayer(m -> runOnUiThread(() -> orbit.setMessage(m)));
         audio = new AudioEngine(this, this);
+        nowPlaying = new NowPlaying(this, audio, server);
         showNetwork();
         orbit.post(this::tick);
         if (getSharedPreferences("condividy", 0).getBoolean("onboarded", false)) return;
@@ -83,7 +85,8 @@ public final class MainActivity extends Activity implements AudioEngine.Sink, Or
                 p.setChannel(orbit.channel(p.host));
                 p.setVolume(orbit.volume(p.host));
             }
-        orbit.update(peers, audio.nowPlaying(), audio.paused(), queue);
+        nowPlaying.poll();
+        refresh();
         orbit.postDelayed(this::tick, 1000);
     }
 
@@ -126,11 +129,18 @@ public final class MainActivity extends Activity implements AudioEngine.Sink, Or
     public void playPause() {
         if (audio.paused()) audio.resume();
         else audio.pause();
+        refresh();
     }
 
     public void next() { audio.next(); }
 
-    public void stop() { audio.stop(); }
+    public void stop() {
+        audio.stop();
+        refresh();
+    }
+
+    // Show a tap's effect at once instead of at the next tick.
+    private void refresh() { orbit.update(server.peers(), audio.nowPlaying(), audio.paused(), queue); }
 
     public void cycleNetwork() {
         network++;
@@ -290,7 +300,19 @@ public final class MainActivity extends Activity implements AudioEngine.Sink, Or
         } else if (code == LIVE) {
             orbit.setMessage("Abbassa a zero il volume Media. Alcune app bloccano la cattura.");
             audio.capture(data);
+            askNotificationAccess();
         }
+    }
+
+    // Android shows other apps' track info only to an enabled notification listener. Ask once.
+    private void askNotificationAccess() {
+        android.content.SharedPreferences prefs = getSharedPreferences("condividy", 0);
+        if (MediaListener.granted(this) || prefs.getBoolean("askedNotif", false)) return;
+        prefs.edit().putBoolean("askedNotif", true).apply();
+        new AlertDialog.Builder(this).setTitle("Titolo e copertina sui satelliti?")
+                .setMessage("Serve l’accesso alle notifiche. Condividy legge solo titolo, artista e copertina della musica in riproduzione.")
+                .setPositiveButton("Attiva", (d, b) -> startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)))
+                .setNegativeButton("Non ora", null).show();
     }
 
     // ---- AudioEngine.Sink (engine thread)
