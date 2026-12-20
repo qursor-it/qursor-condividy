@@ -40,12 +40,13 @@ public class AlarmPlayerTest {
         assertEquals(1, AlarmPlayer.rms(pcm, 0), 0);
     }
 
-    @Test public void toneRemovesBassKeepsMidsAndSoftensPeaks() {
+    @Test public void toneKeepsBassTamesHighsAndSoftensPeaks() {
         assertEquals(.3, AlarmPlayer.soft(.3), 0);
         assertTrue(AlarmPlayer.soft(2) < 1 && AlarmPlayer.soft(2) > .9);
         assertEquals(-AlarmPlayer.soft(.8), AlarmPlayer.soft(-.8), 0);
-        assertTrue(peak(40) < 2500);   // 40 Hz: mostly removed
-        assertTrue(peak(1000) > 6000); // 1 kHz: kept (input 10000 * .8)
+        assertTrue(peak(20) < peak(100) / 3);      // sub-bass protection
+        assertTrue(peak(100) > peak(1000));        // bass is lifted, not cut
+        assertTrue(peak(8000) < peak(1000) * .85); // highs are tamed
     }
 
     private static int peak(double hz) {

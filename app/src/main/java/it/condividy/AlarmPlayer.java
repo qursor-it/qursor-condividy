@@ -63,17 +63,43 @@ final class AlarmPlayer implements LanServer.Target {
     void setVolume(double v) { volume = Math.max(0, Math.min(1, v)); }
     void setChannel(char c) { if (c == 'L' || c == 'R' || c == 'S') channel = c; }
 
-    // Phone speakers distort on deep bass and on full-scale peaks. Same chain as speaker() in web/client.js:
-    // 120 Hz Butterworth high-pass, -2 dB, soft knee above half scale. No look-ahead, so no added latency.
-    static final class Tone {
-        private static final double W = 2 * Math.PI * 120 / 48000, COS = Math.cos(W), AL = Math.sin(W) / (2 * Math.sqrt(.5)),
-                A0 = 1 + AL, B0 = (1 + COS) / 2 / A0, B1 = -(1 + COS) / A0, A1 = -2 * COS / A0, A2 = (1 - AL) / A0;
+    // Small speakers distort on deep bass and sound harsh when highs dominate. Chain, mirrored by speaker() in
+    // web/client.js: 60 Hz high-pass (protection only), +3 dB low shelf at 140 Hz, -3 dB high shelf at 4 kHz,
+    // -3 dB, soft knee. No look-ahead, so no added latency.
+    static final class Biquad {
+        private final double b0, b1, b2, a1, a2;
         private double x1, x2, y1, y2;
 
-        short apply(short in) {
-            double x = in / 32768.0, y = B0 * x + B1 * x1 + B0 * x2 - A1 * y1 - A2 * y2;
+        private Biquad(double b0, double b1, double b2, double a0, double a1, double a2) {
+            this.b0 = b0 / a0; this.b1 = b1 / a0; this.b2 = b2 / a0; this.a1 = a1 / a0; this.a2 = a2 / a0;
+        }
+
+        // RBJ cookbook, shelf slope 1: the same filters as Web Audio's BiquadFilterNode.
+        static Biquad highpass(double hz, double q) {
+            double w = 2 * Math.PI * hz / 48000, c = Math.cos(w), al = Math.sin(w) / (2 * q);
+            return new Biquad((1 + c) / 2, -(1 + c), (1 + c) / 2, 1 + al, -2 * c, 1 - al);
+        }
+
+        static Biquad shelf(boolean low, double hz, double db) {
+            double A = Math.pow(10, db / 40), w = 2 * Math.PI * hz / 48000, c = Math.cos(w),
+                    k = 2 * Math.sqrt(A) * Math.sin(w) / Math.sqrt(2), s = low ? 1 : -1;
+            return new Biquad(A * ((A + 1) - s * (A - 1) * c + s * k), s * 2 * A * ((A - 1) - s * (A + 1) * c),
+                    A * ((A + 1) - s * (A - 1) * c - s * k), (A + 1) + s * (A - 1) * c + k,
+                    -s * 2 * ((A - 1) + s * (A + 1) * c), (A + 1) + s * (A - 1) * c - k);
+        }
+
+        double apply(double x) {
+            double y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
             x2 = x1; x1 = x; y2 = y1; y1 = y;
-            return (short) Math.round(soft(y * .8) * 32767);
+            return y;
+        }
+    }
+
+    static final class Tone {
+        private final Biquad hp = Biquad.highpass(60, Math.sqrt(.5)), bass = Biquad.shelf(true, 140, 3), treble = Biquad.shelf(false, 4000, -3);
+
+        short apply(short in) {
+            return (short) Math.round(soft(treble.apply(bass.apply(hp.apply(in / 32768.0))) * .7) * 32767);
         }
     }
 

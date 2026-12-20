@@ -155,14 +155,15 @@ async function activate() {
   }
 }
 
-// Same chain as AlarmPlayer.Tone on the master: 120 Hz high-pass, -2 dB, soft knee. No look-ahead (unlike
-// DynamicsCompressorNode), so satellites keep the master's timing.
+// Same chain as AlarmPlayer.Tone on the master: 60 Hz high-pass, +3 dB low shelf at 140 Hz, -3 dB high shelf
+// at 4 kHz, -3 dB, soft knee. No look-ahead (unlike DynamicsCompressorNode), so satellites keep the master's timing.
 function speaker(ctx, input) {
   const curve = new Float32Array(2049)
-  // Pre gain .8 then soft(x): the same soft(.8 * y) as the master.
   for (let i = 0; i < curve.length; i++) curve[i] = soft(i / 1024 - 1)
-  return input.connect(new BiquadFilterNode(ctx, {type:'highpass', frequency:120, Q:-3.01}))
-    .connect(new GainNode(ctx, {gain:.8})).connect(new WaveShaperNode(ctx, {curve}))
+  const filter = (type, frequency, gain = 0, Q = 0) => new BiquadFilterNode(ctx, {type, frequency, gain, Q})
+  // Highpass Q is in dB: -3.01 dB = Butterworth (0.707).
+  return input.connect(filter('highpass', 60, 0, -3.01)).connect(filter('lowshelf', 140, 3))
+    .connect(filter('highshelf', 4000, -3)).connect(new GainNode(ctx, {gain:.7})).connect(new WaveShaperNode(ctx, {curve}))
 }
 
 async function keepAwake() {

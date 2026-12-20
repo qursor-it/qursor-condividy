@@ -44,7 +44,7 @@
 | **Link** | Web radio o podcast da un URL http/https diretto |
 | **App** | Audio di un’altra app che consente la cattura (Spotify, YouTube…) |
 
-Per suonare pulito sugli altoparlanti dei telefoni, master e satelliti applicano la stessa catena: via i bassi sotto 120 Hz, −2 dB e picchi ammorbiditi invece che tagliati. Non usa compressori con anticipo, quindi non sposta la sincronia. Fino a 8 satelliti l’audio viaggia senza compressione; oltre, passa all’ADPCM per risparmiare banda.
+Per suonare pulito sugli altoparlanti dei telefoni, master e satelliti applicano la stessa catena: taglio sotto 60 Hz per proteggere l’altoparlante, +3 dB sui bassi intorno a 140 Hz, −3 dB sugli acuti sopra 4 kHz e picchi ammorbiditi invece che tagliati. Non usa compressori con anticipo, quindi non sposta la sincronia. Fino a 8 satelliti l’audio viaggia senza compressione; oltre, passa all’ADPCM per risparmiare banda.
 
 Il master suona sempre dal canale Sveglia, insieme ai satelliti. Chi si unisce a metà ascolta dal punto corrente. **Stop** ferma la sorgente e lascia aperta la sessione. Chiudi l’attività Android per spegnere il server. Alla riapertura il QR cambia.
 
