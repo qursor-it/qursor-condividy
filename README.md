@@ -25,65 +25,66 @@
 
 ## Provalo subito
 
-1. **Prepara il master.** [Scarica l’APK firmato](https://github.com/qursor-it/condividy/releases/latest/download/Condividy.apk) su Android 10 o successivo. Collega tutti allo stesso Wi-Fi oppure attiva l’hotspot del master prima di aprire l’app. Funziona anche senza Internet.
-2. **Fai partire il ritmo.** Apri Condividy e premi **Click**. Sentirai il metronomo a 120 BPM.
-3. **Aggiungi i telefoni.** Inquadra il QR da ciascun telefono, apri Chrome o Safari e tocca **Attiva audio**. Sul master puoi ingrandire il QR e copiare il link toccandolo.
-4. **Passa alla musica.** Se senti un doppio colpo, [calibra gli altoparlanti](#calibrazione). Poi premi **File** e scegli un brano.
+1. **Prepara il master.** [Scarica l’APK firmato](https://github.com/qursor-it/condividy/releases/latest/download/Condividy.apk) su Android 10 o successivo. Collega tutti allo stesso Wi-Fi oppure attiva l’hotspot del master prima di aprire l’app. Funziona anche senza Internet. Al primo avvio quattro schermate spiegano l’essenziale, poi una guida in cinque gesti.
+2. **Invita i satelliti.** Tocca il centro dell’orbita: compare il QR. Ogni telefono lo inquadra con Chrome o Safari e tocca **Ascolta**. Tieni premuto il QR per ingrandirlo o copiare il link.
+3. **Scegli la musica.** Scorri in su e scegli **App**, **File**, **Link** o **Click** (metronomo a 120 BPM). Sul master il volume si regola dalla **Sveglia**.
+4. **Allinea e distribuisci.** Se senti un doppio colpo, tieni premuto il centro con due dita per [calibrare](#calibrazione). Trascina un satellite a sinistra o a destra per lo stereo, allontanalo dal centro per abbassarlo.
 
 > [!IMPORTANT]
 > Usa una rete fidata. Audio e link di accesso viaggiano in chiaro. Chi ha il QR o può intercettare il traffico può ascoltare. Il server usa la porta TCP 8787 su tutte le interfacce. Evita di esporlo su Internet.
 
 ### Quale sorgente scegliere?
 
-| Pulsante | Cosa ascolti | Dove suona |
-| --- | --- | --- |
-| **Click** | Metronomo a 120 BPM per controllare la sincronizzazione | Master e ricevitori |
-| **File** | Un brano locale, per esempio MP3, AAC o WAV PCM a 16 bit, se supportato dal decoder | Master e ricevitori |
-| **Live** | Audio di un’altra app che consente la cattura | Ricevitori sincronizzati, originale in anticipo sul master |
+| Sorgente | Cosa ascolti |
+| --- | --- |
+| **Click** | Metronomo a 120 BPM per controllare la sincronizzazione |
+| **File** | Uno o più brani locali in coda (MP3, AAC, WAV…), con Pausa, Avanti e Stop |
+| **Link** | Web radio o podcast da un URL http/https diretto |
+| **App** | Audio di un’altra app che consente la cattura (Spotify, YouTube…) |
 
-**File** riproduce il brano una volta. Chi si unisce a metà ascolta dal punto corrente. **Stop** ferma la sorgente e lascia aperta la sessione. Chiudi l’attività Android per spegnere il server. Alla riapertura il QR cambia.
+Il master suona sempre dal canale Sveglia, insieme ai satelliti. Chi si unisce a metà ascolta dal punto corrente. **Stop** ferma la sorgente e lascia aperta la sessione. Chiudi l’attività Android per spegnere il server. Alla riapertura il QR cambia.
 
 <details>
-<summary><strong>Come usare Live ed evitare l’eco</strong></summary>
+<summary><strong>Come usare App senza eco</strong></summary>
 
-Premi **Live**, autorizza la registrazione audio e la proiezione richiesta da Android, poi avvia la musica nell’altra app. Il servizio acquisisce l’audio riprodotto tramite AudioPlaybackCapture, esclude il proprio UID e non trasmette video. Il monitor web del master viene disattivato e il master riproduce la propria copia sul volume Sveglia, con gli stessi tempi dei client. Per fermare la cattura torna in Condividy e premi Stop.
+Scegli **App**, autorizza la registrazione audio e la proiezione richiesta da Android, poi avvia la musica nell’altra app. Il servizio acquisisce l’audio tramite AudioPlaybackCapture, esclude il proprio UID e non trasmette video.
 
-L’uscita originale dell’altra app precede i client di circa 650 ms più la latenza di acquisizione. Abbassa a zero il volume Media del master: la cattura non dipende da quel volume, quindi i client continuano a ricevere l’audio mentre il master suona in sincrono dal canale Sveglia. Durante Live i tasti volume regolano la Sveglia. Su alcuni telefoni i volumi possono essere collegati: in quel caso isola l’originale con cuffie cablate. Alcune app o tracce protette possono fornire solo silenzio. Dopo tre secondi di zeri il master avvisa, ma non può distinguere una pausa da una restrizione. Passa a File o Click.
+L’uscita originale dell’altra app precede la riproduzione sincronizzata di circa 650 ms. Abbassa a zero il volume **Media** del master: la cattura non dipende da quel volume, quindi tutti, master compreso, continuano a suonare in sincrono. Su alcuni telefoni i volumi possono essere collegati: in quel caso isola l’originale con cuffie cablate. Alcune app o tracce protette forniscono solo silenzio. Dopo tre secondi di zeri il master avvisa, ma non può distinguere una pausa da una restrizione.
 
 </details>
 
 <details>
 <summary><strong>Il QR non funziona, la musica si interrompe o l’APK non si installa?</strong></summary>
 
-- **Rete sbagliata.** Tocca **Cambia IP** sul master e scegli l’indirizzo della rete condivisa. Evita reti ospiti con isolamento fra client e controlla la porta TCP 8787.
+- **Rete sbagliata.** Tocca il centro e poi l’indirizzo IP sotto l’orbita e scegli l’indirizzo della rete condivisa. Evita reti ospiti con isolamento fra client e controlla la porta TCP 8787.
 - **Hotspot senza Internet.** Resta collegato al Wi-Fi anche se il telefono propone di passare alla rete mobile. Se necessario, disattiva temporaneamente dati mobili e VPN.
-- **Audio sospeso.** Tieni la pagina visibile e lo schermo acceso. Il browser tenta di riconnettersi allo stesso URL. Dopo un blocco, tocca di nuovo **Attiva audio**. Ricalibra se cambi uscita.
-- **Installazione.** Tieni aggiornato Android System WebView. Se hai già installato la build debug, disinstallala prima di passare alla versione firmata.
+- **Audio sospeso.** Tieni la pagina visibile e lo schermo acceso. Il browser tenta di riconnettersi allo stesso URL. Dove il browser lo consente, la pagina tiene lo schermo acceso da sola. Dopo un blocco, tocca di nuovo **Ascolta**. Ricalibra se cambi uscita.
+- **Installazione.** Se hai già installato la build debug, disinstallala prima di passare alla versione firmata.
 
 </details>
 
 ## Calibrazione
 
-Avvicina i telefoni al master, premi **Calibra con il microfono** e lascia che i dispositivi suonino a turno. Servono circa **4–14 secondi per ricevitore**. Il microfono è quello del master. I campioni restano in memoria sul dispositivo.
+Avvicina i telefoni al master, tieni premuto il centro dell’orbita con due dita e lascia che i dispositivi suonino a turno. Servono circa **4–14 secondi per ricevitore**. Il microfono è quello del master. I campioni restano in memoria sul dispositivo.
 
 <details>
 <summary><strong>Calibrazione automatica passo per passo</strong></summary>
 
 1. Avvia Click, attendi che tutti i telefoni risultino attivi, poi avvicinali al master (circa 10–20 cm). Usa gli altoparlanti integrati a volume moderato. Non coprire il microfono.
-2. Premi **Calibra con il microfono** e autorizza il permesso sul master. La sorgente si ferma. Mantieni il silenzio, lascia l’app in primo piano e non toccare i cursori. Stop interrompe la procedura.
+2. Tieni premuto il centro con due dita e autorizza il microfono sul master. La sorgente si ferma. Mantieni il silenzio e lascia l’app in primo piano.
 3. Per ciascun ricevitore il master alterna tre coppie di brevi segnali. Misura lo scarto mediano e prova fino a due correzioni, con una nuova misura dopo ciascuna. Servono circa 4–14 secondi per telefono. Un valore positivo indica un client in ritardo. Il ciclo si ferma sotto 0,5 ms o quando la misura non migliora. Questa è una soglia di arresto, non una garanzia di precisione.
-4. Leggi i risultati e riavvia Click o File. Se la misura è incerta, riduci il rumore, regola i volumi o usa i controlli manuali. Se un telefono si disconnette durante la prova, verifica il trim e ripeti. Il master resta il riferimento.
+4. Leggi i risultati sotto l’orbita e riavvia la musica. Se la misura è incerta, riduci il rumore, regola i volumi o usa i controlli manuali. Se un telefono si disconnette durante la prova, verifica il trim e ripeti. Il master resta il riferimento.
 
 Il microfono registra solo durante le misure. I campioni restano in RAM sul master e non vengono salvati né inviati. La correlazione con le due scansioni di frequenza rileva i segnali nel rumore. Confrontando i tempi relativi si cancella la latenza comune di registrazione. Se manca un segnale o le tre stime differiscono di oltre 2 ms, la misura viene scartata. In caso di peggioramento o verifica incerta il master richiede il ripristino dell’ultimo trim valido.
 
-Il risultato vale nel punto di ascolto del microfono. Distanza, riflessi e filtri del telefono possono falsarlo. Un metro di differenza nel percorso acustico vale circa 2,9 ms. Questa procedura riguarda Click e File. Non ritarda l’uscita originale in Live.
+Il risultato vale nel punto di ascolto del microfono. Distanza, riflessi e filtri del telefono possono falsarlo. Un metro di differenza nel percorso acustico vale circa 2,9 ms. Il riferimento è il riproduttore nativo del master sul canale Sveglia, lo stesso usato per tutte le sorgenti.
 
 </details>
 
 <details>
 <summary><strong>Regolazione manuale e lettura delle latenze</strong></summary>
 
-Metti i telefoni alla stessa distanza dall’ascoltatore. Lascia il master a zero. Se il secondo click arriva tardi, sposta il cursore verso sinistra. Prova passi di 5 ms, poi usa i pulsanti da ±0,1 ms. Il trim va da −200 a +200 ms e si applica al rilascio. Variazioni fino a 1 ms entrano gradualmente. Per salti maggiori c’è una breve pausa per ricostruire la coda. Aspetta almeno un secondo dopo ogni modifica. Il trim resta fino al ricaricamento della pagina.
+Metti i telefoni alla stessa distanza dall’ascoltatore. Sul satellite tocca **Regola**. Se il secondo click arriva tardi, sposta il cursore verso sinistra. Prova passi di 5 ms, poi usa i pulsanti da ±0,1 ms. Il trim va da −200 a +200 ms e si applica al rilascio. Variazioni fino a 1 ms entrano gradualmente. Per salti maggiori c’è una breve pausa per ricostruire la coda. Aspetta almeno un secondo dopo ogni modifica. Il trim resta fino al ricaricamento della pagina.
 
 La lista mostra lo stato, la stima del minimo tempo di andata e ritorno sulla rete (RTT), la latenza d’uscita stimata e il trim. Nessuno di questi valori misura direttamente lo scarto fra altoparlanti. Una stima pari a zero può indicare che il browser non espone la latenza.
 
@@ -95,9 +96,9 @@ Il master invia a ogni telefono sia i campioni audio sia **l’istante in cui de
 
 ```mermaid
 flowchart LR
-    A["Click · File · Live"] --> B["Master Android"]
+    A["Click · File · Link · App"] --> B["Master Android"]
     B -->|QR e pagina web| C["Chrome / Safari"]
-    B -->|PCM con timestamp| C
+    B -->|ADPCM con timestamp| C
     C <-->|Ping e pong| B
     C --> D["Altoparlante"]
 ```
@@ -107,8 +108,8 @@ flowchart LR
 <details>
 <summary><strong>Decision log · Trasporto, buffer e correzione della deriva</strong></summary>
 
-- Android nativo per servizio, cattura e decoder. Il monitor WebView condivide il codice dei ricevitori e il PC riutilizza lo stesso server Java.
-- WebSocket con PCM mono a 48 kHz, circa 0,77 Mbit/s per ricevitore. Evita dipendenze da codec e buffer WebRTC variabili. Il costo cresce linearmente. Una coda limitata per connessione evita che un ricevitore lento blocchi gli altri.
+- Android nativo per servizio, cattura, decoder e riproduzione del master (AudioTrack sul canale Sveglia). Il PC riutilizza lo stesso server Java.
+- WebSocket con IMA ADPCM mono a 48 kHz, circa 0,19 Mbit/s per satellite, con il canale (sinistro, destro o mix) scelto dal server. Il decoder sta in poche righe di JavaScript ed evita dipendenze da codec e buffer WebRTC variabili. Il costo cresce linearmente. Una coda limitata per connessione evita che un ricevitore lento blocchi gli altri.
 - Anticipo fisso di 650 ms per tutti. Un buffer adattivo indipendente potrebbe spostare un solo telefono. I pacchetti tardivi vengono scartati. Su reti congestionate si possono sentire interruzioni.
 - Ping ogni 10 ms nella fase iniziale, poi ogni 80 ms. Dopo almeno 350 ms si usano i ritardi minimi delle due direzioni in una finestra di 60 s. Il confronto fra le due metà della finestra stima la deriva del clock. Web Audio usa getOutputTimestamp quando disponibile, altrimenti stima la latenza dalle API esposte. Una correzione proporzionale e integrale entro ±0,4% assorbe la deriva audio.
 - HTTP locale per evitare certificati e dipendenze esterne. Il microfono nativo del master consente la calibrazione senza permessi nei browser. Il trim manuale resta disponibile. Su Safari e Chrome mobili la sospensione in background resta possibile.

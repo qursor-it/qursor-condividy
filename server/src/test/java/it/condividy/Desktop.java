@@ -7,14 +7,17 @@ import java.nio.file.*;
 import java.util.concurrent.TimeUnit;
 
 public final class Desktop {
-    private static final AudioFormat PCM = new AudioFormat(48000, 16, 1, true, false);
+    private static final AudioFormat PCM = new AudioFormat(48000, 16, 2, true, false);
 
     private static InputStream source(String[] args) throws Exception {
         if (args.length > 0)
             return AudioSystem.getAudioInputStream(PCM, AudioSystem.getAudioInputStream(new File(args[0])));
-        ByteBuffer beat = ByteBuffer.allocate(48000).order(ByteOrder.LITTLE_ENDIAN);
+        ByteBuffer beat = ByteBuffer.allocate(96000).order(ByteOrder.LITTLE_ENDIAN);
         for (int i = 0; i < 960; i++)
-            beat.putShort((short) (22000 * Math.sin(i * Math.PI / 24) * Math.exp(-i / 180.0)));
+        {
+            short click = (short) (22000 * Math.sin(i * Math.PI / 24) * Math.exp(-i / 180.0));
+            beat.putShort(click).putShort(click);
+        }
         return new ByteArrayInputStream(beat.array());
     }
 
@@ -31,7 +34,7 @@ public final class Desktop {
             }
             long next = System.nanoTime();
             String status = "";
-            byte[] samples = new byte[3840];
+            byte[] samples = new byte[7680];
             int used = 0;
             int frames = 0;
             while (true) {
@@ -50,7 +53,7 @@ public final class Desktop {
                             server.reset();
                             next = System.nanoTime();
                         }
-                        server.frame(ByteBuffer.allocate(3848).order(ByteOrder.LITTLE_ENDIAN)
+                        server.frame(ByteBuffer.allocate(7688).order(ByteOrder.LITTLE_ENDIAN)
                             .putDouble(next / 1e6 + 650).put(samples).array());
                         next += 40_000_000L;
                         if (frames++ % 25 == 0 && !status.equals(server.status())) {

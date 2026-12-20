@@ -3,26 +3,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Condividy · Ricevitore</title>
+<meta name="theme-color" content="#050506">
+<title>Condividy · Satellite</title>
 <link rel="stylesheet" href="/style.css">
+<div id="light" aria-hidden="true"></div>
 <main>
-  <header>
-    <strong><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 13v6m6-11v16m7-21v26m7-20v14m6-10v6"/></svg>Condividy</strong>
-    <small>Ricevitore</small>
-  </header>
-  <div class="signal" aria-hidden="true">
-    <svg viewBox="0 -22 360 222" id="wave"></svg>
+  <p id="label">SATELLITE · <span id="name"></span></p>
+  <div class="center">
+    <h1 id="state" role="status">Pronto</h1>
+    <button id="join">Ascolta</button>
+    <p id="stats"></p>
   </div>
-  <h1 id="state" role="status">Unisciti all’ascolto</h1>
-  <p id="stats">Usa questo telefono come altoparlante insieme agli altri sulla stessa rete Wi-Fi.</p>
-  <button id="join"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z M17 9q3 3 0 6m3-9q6 6 0 12"/></svg>Attiva audio</button>
-  <section>
+  <p id="awake">Tieni lo schermo acceso.</p>
+  <button id="toggle" class="quiet" aria-expanded="false" aria-controls="adjust">Regola</button>
+  <section id="adjust" hidden>
     <label for="trim">Sincronizzazione <output id="value" for="trim">0 ms</output></label>
     <input id="trim" type="range" min="-200" max="200" step="0.1" value="0">
     <div class="controls"><button id="early" aria-label="Anticipa di 0,1 ms">−0,1 ms</button><button id="reset">Azzera</button><button id="late" aria-label="Ritarda di 0,1 ms">+0,1 ms</button></div>
-    <p>Se il suono arriva in ritardo, sposta il cursore verso sinistra. Se anticipa, spostalo a destra.</p>
   </section>
-  <footer><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>Tieni la pagina aperta e lo schermo acceso.</footer>
 </main>
 <script type="module" src="/client.js"></script>
 </html>

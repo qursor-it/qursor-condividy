@@ -55,7 +55,7 @@ final class Calibration {
         return delays[2]-delays[0] <= 2 ? delays[1] : Double.NaN;
     }
 
-    static double measure(LanServer.Peer master, LanServer.Peer client) throws InterruptedException {
+    static double measure(LanServer.Target master, LanServer.Target client) throws InterruptedException {
         int min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
         AudioRecord mic = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE,
                 AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 48000));

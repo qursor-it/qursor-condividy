@@ -1,36 +1,34 @@
-import {Clock, Scheduler, pingInterval} from './sync.js'
+import {Clock, Scheduler, pingInterval, decodeAdpcm} from './sync.js'
 
 const params = new URLSearchParams(location.search)
-const monitor = params.get('monitor') === '1'
 const join = document.querySelector('#join')
 const state = document.querySelector('#state')
 const stats = document.querySelector('#stats')
 const slider = document.querySelector('#trim')
 const value = document.querySelector('#value')
 const pending = new Set()
-let audio, socket, clock, scheduler, timer, lastPong
+const light = document.querySelector('#light')
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+const queue = []
+let audio, gain, socket, clock, scheduler, timer, lastPong, wake
+let volume = 1, glow = 0
 let trim = 0
 let latency = 0
 
-if (!monitor) {
-  const wave = document.querySelector('#wave')
-  for (let i = 0; i < 32; i++) {
-    const line = document.createElementNS(wave.namespaceURI, 'path')
-    const t = i / 31
-    line.setAttribute('d', `M 2 ${104-14*t} C 74 ${103+80*t}, 95 ${-150+350*t}, 180 101 S 286 ${-45+285*t}, 358 ${95+18*t}`)
-    line.setAttribute('stroke', `hsl(${154+33*t},80%,${73-32*t}%)`)
-    wave.append(line)
-  }
-}
+const ua = navigator.userAgent
+const name = (/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /SM-|Samsung/i.test(ua) ? 'Samsung'
+  : ua.match(/Android[^;)]*;\s*([^;)]+?)(?:\s+Build|[;)])/)?.[1] || (/Android/.test(ua) ? 'Android' : 'Browser')).slice(0, 24)
+document.querySelector('#name').textContent = name
 
 function flush() {
   pending.forEach(node => node.stop())
   pending.clear()
+  queue.length = 0
   scheduler = new Scheduler()
 }
 
 function play(data) {
-  if (data.byteLength !== 3848 || clock.offset === null || audio.state !== 'running') return
+  if ((data.byteLength !== 3848 && data.byteLength !== 972) || clock.offset === null || audio.state !== 'running') return
   const view = new DataView(data)
   const pts = view.getFloat64(0, true)
   const stamp = audio.getOutputTimestamp?.()
@@ -46,11 +44,15 @@ function play(data) {
   if (!plan) return
   const buffer = audio.createBuffer(1, 1920, 48000)
   const samples = buffer.getChannelData(0)
-  for (let i = 0; i < samples.length; i++) samples[i] = view.getInt16(8 + i*2, true) / 32768
+  if (data.byteLength === 972) samples.set(decodeAdpcm(view))
+  else for (let i = 0; i < samples.length; i++) samples[i] = view.getInt16(8 + i*2, true) / 32768
+  let sum = 0
+  for (let i = 0; i < samples.length; i++) sum += samples[i] * samples[i]
+  queue.push({time: plan.start / 1000, level: Math.min(1, Math.sqrt(sum / samples.length) * 4)})
   const node = audio.createBufferSource()
   node.buffer = buffer
   node.playbackRate.value = plan.rate
-  node.connect(audio.destination)
+  node.connect(gain)
   node.onended = () => pending.delete(node)
   node.start(plan.start / 1000)
   pending.add(node)
@@ -62,12 +64,11 @@ function report() {
   join.hidden = running
   state.textContent = !running ? 'Audio sospeso' : clock.offset === null ? 'Sincronizzazione…'
     : pending.size ? 'In ascolto' : 'In attesa del master'
-  if (monitor && running) state.textContent = 'Audio del master'
   if (clock.offset === null) return
   stats.textContent = 'RTT min ' + clock.rtt.toFixed(1).replace('.', ',') + ' ms · Uscita stimata ' + Math.round(latency) + ' ms'
   if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({
     type:'status', state: !running ? 'paused' : pending.size ? 'playing' : 'waiting',
-    rtt:clock.rtt, offset:clock.offset, trim, latency
+    rtt:clock.rtt, offset:clock.offset, trim, latency, volume, name
   }))
 }
 
@@ -110,6 +111,11 @@ function connect() {
       adjust(msg.trim)
       report()
     }
+    if (msg?.type === 'volume' && Number.isFinite(msg.value) && msg.value >= 0 && msg.value <= 1) {
+      volume = msg.value
+      if (gain) gain.gain.value = volume
+      report()
+    }
     if (msg?.type === 'pong') {
       lastPong = t3
       clock.add(msg.t0, msg.t1, msg.t2, t3)
@@ -123,6 +129,9 @@ async function activate() {
   try {
     if (!audio) {
       audio = new AudioContext({latencyHint:'interactive'})
+      gain = audio.createGain()
+      gain.gain.value = volume
+      gain.connect(audio.destination)
       connect()
       audio.onstatechange = () => {
         if (audio.state !== 'running') flush()
@@ -131,12 +140,39 @@ async function activate() {
     }
     await audio.resume()
     report()
+    keepAwake()
   } catch {
     state.textContent = 'Audio non disponibile'
     join.hidden = false
   }
 }
 
+async function keepAwake() {
+  try { wake = await navigator.wakeLock?.request('screen') } catch {}
+}
+document.onvisibilitychange = () => { if (audio && document.visibilityState === 'visible') keepAwake() }
+
+// Pulse the light when each block is actually heard: output time = context time minus output latency.
+function frame() {
+  requestAnimationFrame(frame)
+  if (!audio || audio.state !== 'running') return
+  const stamp = audio.getOutputTimestamp?.()
+  const heard = stamp?.contextTime > 0 && stamp.performanceTime > 0
+    ? stamp.contextTime + (performance.now() - stamp.performanceTime) / 1000
+    : audio.currentTime - (audio.outputLatency || 0) - (audio.baseLatency || 0)
+  let level = 0
+  while (queue.length && queue[0].time <= heard) level = queue.shift().level
+  glow = Math.max(level, glow * .86)
+  light.style.setProperty('--glow', (.12 + .88 * glow).toFixed(3))
+}
+if (reduced) light.style.setProperty('--glow', .35)
+else requestAnimationFrame(frame)
+
+document.querySelector('#toggle').onclick = ({currentTarget}) => {
+  const adjust = document.querySelector('#adjust')
+  adjust.hidden = !adjust.hidden
+  currentTarget.setAttribute('aria-expanded', !adjust.hidden)
+}
 slider.oninput = () => { value.value = slider.value.replace('.', ',') + ' ms' }
 slider.onchange = () => {
   if (Math.abs(trim - slider.valueAsNumber) > 1) flush()
@@ -151,7 +187,3 @@ function adjust(ms) {
   slider.onchange()
 }
 join.onclick = activate
-if (monitor) {
-  document.body.classList.add('monitor')
-  activate()
-}
