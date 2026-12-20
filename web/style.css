@@ -1,0 +1,49 @@
+:root {
+  color-scheme:dark; font:16px system-ui,sans-serif; background:#081a1d; color:#f2faf7;
+  --mint:#78f3c1; --muted:#aec6c5; --surface:#122c30;
+}
+* { box-sizing:border-box }
+body,h1,p { margin:0 }
+main { max-width:490px; min-height:100vh; min-height:100svh; margin:auto; padding:24px; display:flex; flex-direction:column; text-align:center }
+header,strong,label,.controls,footer { display:flex; align-items:center; justify-content:space-between }
+strong { font-size:23px; letter-spacing:-.04em; gap:9px }
+small { color:var(--mint); font-weight:600; font-size:14px }
+svg { fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; vertical-align:middle; width:23px }
+strong svg { color:var(--mint); width:29px; stroke-width:3.5 }
+.signal { margin:auto 0 0; padding:32px 0 }
+#wave { width:100%; max-height:33vh; stroke-width:1.5 }
+h1 { font-size:clamp(26px,7vw,34px); line-height:1.16; letter-spacing:-.035em; text-wrap:balance }
+p,footer { color:var(--muted); line-height:1.55; text-wrap:pretty }
+#stats { margin:12px auto 0; max-width:330px; font-variant-numeric:tabular-nums }
+button { font:inherit; font-weight:650; border:0; border-radius:14px; min-height:48px; cursor:pointer }
+button:active { transform:scale(.98) }
+:focus-visible { outline:3px solid #fff; outline-offset:3px }
+::selection { color:#081a1d; background:var(--mint) }
+#join { background:var(--mint); color:#082b23; width:100%; margin:32px 0 auto; padding:18px; font-size:18px }
+#join svg { margin:-3px 12px 0 0 }
+section { margin:28px 0 auto; background:var(--surface); padding:22px; text-align:left; border-radius:16px }
+body:not(.joined) section { display:none }
+label { font-weight:600; flex-wrap:wrap; gap:4px }
+output,.controls button { color:var(--mint); font-variant-numeric:tabular-nums }
+output { font-size:20px }
+input { accent-color:var(--mint); width:100%; height:48px; margin:9px 0; cursor:pointer }
+.controls button { background:#204146; min-width:30%; font-size:14px; padding:0 6px; border-radius:11px }
+#reset { background:transparent; color:var(--muted) }
+section p { margin-top:18px; font-size:14px }
+footer { margin-top:32px; justify-content:center; text-align:left; gap:9px; font-size:13px }
+footer svg { flex:none; width:19px }
+.joined .signal { padding:18px 0 }
+.joined #wave { max-height:21vh }
+.joined #stats { font-size:14px }
+.monitor :is(header,.signal,p,footer) { display:none }
+.monitor main { min-height:0; padding:0 }
+.monitor section { margin:0; padding:14px 16px }
+.monitor h1 { font-size:14px; margin:0 0 10px; color:var(--muted) }
+.monitor input { margin:0 }
+.monitor #join { margin-top:4px }
+@media (max-width:360px) {
+  main { padding:18px }
+  section { padding:16px }
+  .controls button { font-size:13px }
+}
+@media (hover:hover) { button:hover { filter:brightness(1.12) } }

@@ -1,0 +1,20 @@
+plugins { id 'com.android.application' version '8.7.3' }
+android {
+    namespace 'it.condividy'
+    compileSdk 36
+    defaultConfig {
+        minSdk 29
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+    }
+    sourceSets.main.assets.srcDir '../web'
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies {
+    implementation project(':server')
+    testImplementation 'junit:junit:4.13.2'
+}
