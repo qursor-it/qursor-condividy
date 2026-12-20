@@ -1,4 +1,4 @@
-import {Clock, Scheduler, pingInterval, decodeAdpcm} from './sync.js'
+import {Clock, Scheduler, pingInterval, decodeAdpcm, soft} from './sync.js'
 
 const params = new URLSearchParams(location.search)
 const join = document.querySelector('#join')
@@ -7,7 +7,7 @@ const stats = document.querySelector('#stats')
 const slider = document.querySelector('#trim')
 const value = document.querySelector('#value')
 const pending = new Set()
-const light = document.querySelector('#light')
+const wave = document.querySelector('#wave')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const queue = []
 let audio, gain, socket, clock, scheduler, timer, lastPong, wake
@@ -19,6 +19,14 @@ const ua = navigator.userAgent
 const name = (/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /SM-|Samsung/i.test(ua) ? 'Samsung'
   : ua.match(/Android[^;)]*;\s*([^;)]+?)(?:\s+Build|[;)])/)?.[1] || (/Android/.test(ua) ? 'Android' : 'Browser')).slice(0, 24)
 document.querySelector('#name').textContent = name
+
+// Condividy logo: 32 curves crossing at the centre; its height follows the music.
+for (let i = 0; i < 32; i++) {
+  const line = document.createElementNS(wave.namespaceURI, 'path'), t = i / 31
+  line.setAttribute('d', `M 2 ${104-14*t} C 74 ${103+80*t}, 95 ${-150+350*t}, 180 101 S 286 ${-45+285*t}, 358 ${95+18*t}`)
+  line.setAttribute('stroke', `hsl(${154+33*t},80%,${73-32*t}%)`)
+  wave.firstElementChild.append(line)
+}
 
 function flush() {
   pending.forEach(node => node.stop())
@@ -131,7 +139,7 @@ async function activate() {
       audio = new AudioContext({latencyHint:'interactive'})
       gain = audio.createGain()
       gain.gain.value = volume
-      gain.connect(audio.destination)
+      speaker(audio, gain).connect(audio.destination)
       connect()
       audio.onstatechange = () => {
         if (audio.state !== 'running') flush()
@@ -147,12 +155,22 @@ async function activate() {
   }
 }
 
+// Same chain as AlarmPlayer.Tone on the master: 120 Hz high-pass, -2 dB, soft knee. No look-ahead (unlike
+// DynamicsCompressorNode), so satellites keep the master's timing.
+function speaker(ctx, input) {
+  const curve = new Float32Array(2049)
+  // Pre gain .8 then soft(x): the same soft(.8 * y) as the master.
+  for (let i = 0; i < curve.length; i++) curve[i] = soft(i / 1024 - 1)
+  return input.connect(new BiquadFilterNode(ctx, {type:'highpass', frequency:120, Q:-3.01}))
+    .connect(new GainNode(ctx, {gain:.8})).connect(new WaveShaperNode(ctx, {curve}))
+}
+
 async function keepAwake() {
   try { wake = await navigator.wakeLock?.request('screen') } catch {}
 }
 document.onvisibilitychange = () => { if (audio && document.visibilityState === 'visible') keepAwake() }
 
-// Pulse the light when each block is actually heard: output time = context time minus output latency.
+// Move the wave when each block is actually heard: output time = context time minus output latency.
 function frame() {
   requestAnimationFrame(frame)
   if (!audio || audio.state !== 'running') return
@@ -163,10 +181,9 @@ function frame() {
   let level = 0
   while (queue.length && queue[0].time <= heard) level = queue.shift().level
   glow = Math.max(level, glow * .86)
-  light.style.setProperty('--glow', (.12 + .88 * glow).toFixed(3))
+  wave.style.setProperty('--amp', (.18 + 1.05 * glow).toFixed(3))
 }
-if (reduced) light.style.setProperty('--glow', .35)
-else requestAnimationFrame(frame)
+if (!reduced) requestAnimationFrame(frame)
 
 document.querySelector('#toggle').onclick = ({currentTarget}) => {
   const adjust = document.querySelector('#adjust')

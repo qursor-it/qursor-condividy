@@ -1,3 +1,6 @@
+// Soft knee above half scale, as AlarmPlayer.soft on the master.
+export const soft = v => Math.abs(v) <= .5 ? v : Math.sign(v) * (.5 + .5 * Math.tanh((Math.abs(v) - .5) / .5))
+
 export const pingInterval = count => count < 60 ? 10 : 80
 
 export class Clock {

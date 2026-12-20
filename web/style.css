@@ -1,12 +1,13 @@
 :root {
   color-scheme:dark; font:16px system-ui,sans-serif; background:#050506; color:#f5f5f7;
-  --mint:#78f3c1; --violet:#8f7bff; --muted:#77777f; --glow:.25;
+  --mint:#78f3c1; --violet:#8f7bff; --muted:#77777f;
 }
 * { box-sizing:border-box }
 body,h1,p { margin:0 }
-#light { position:fixed; inset:0; pointer-events:none; opacity:0; transition:opacity .6s;
-  background:radial-gradient(circle at 50% 45%, rgba(120,243,193,calc(var(--glow)*.9)), rgba(143,123,255,calc(var(--glow)*.55)) 38%, transparent 72%) }
-.joined #light { opacity:1 }
+#wave { width:100%; max-width:440px; overflow:visible; fill:none; stroke-width:1.5; stroke-linecap:round }
+/* The logo wave: its height follows the music (--amp is set per frame by client.js). */
+#lines { transform-origin:180px 101px; transform:scaleY(var(--amp,1)); filter:drop-shadow(0 0 calc(var(--amp,1)*6px) rgba(120,243,193,.35)) }
+body:not(.joined) #lines { animation:breathe 3.2s ease-in-out infinite }
 main { position:relative; width:100%; max-width:490px; min-height:100svh; margin:auto; padding:24px; display:flex; flex-direction:column; text-align:center }
 #label { font-size:12px; letter-spacing:.16em; color:var(--muted); text-transform:uppercase }
 .center { margin:auto 0; display:flex; flex-direction:column; align-items:center; gap:18px }
@@ -16,10 +17,9 @@ p { color:var(--muted); line-height:1.5 }
 button { font:inherit; font-weight:650; border:0; cursor:pointer; color:inherit; background:none }
 button:active { transform:scale(.97) }
 :focus-visible { outline:3px solid #fff; outline-offset:3px }
-#join { width:168px; height:168px; border-radius:50%; font-size:24px; color:#06130e;
-  background:linear-gradient(135deg,var(--mint),var(--violet)); box-shadow:0 0 70px rgba(120,243,193,.45),0 0 140px rgba(143,123,255,.3);
-  animation:breathe 3.2s ease-in-out infinite }
-@keyframes breathe { 50% { transform:scale(1.05); box-shadow:0 0 90px rgba(120,243,193,.6),0 0 170px rgba(143,123,255,.4) } }
+#join { min-width:200px; min-height:56px; border-radius:28px; font-size:20px; color:#06130e;
+  background:linear-gradient(135deg,var(--mint),var(--violet)); box-shadow:0 0 50px rgba(120,243,193,.35),0 0 110px rgba(143,123,255,.25) }
+@keyframes breathe { 50% { transform:scaleY(.82) } }
 .joined #join { display:none }
 .joined h1 { font-size:18px; font-weight:500 }
 body:not(.joined) #stats { display:none }
@@ -35,5 +35,5 @@ output,.controls button { color:var(--mint); font-variant-numeric:tabular-nums }
 input { accent-color:var(--mint); width:100%; height:44px; margin:6px 0; cursor:pointer }
 .controls button { background:rgba(255,255,255,.08); min-width:30%; min-height:44px; font-size:14px; border-radius:11px }
 #reset { color:var(--muted) }
-@media (prefers-reduced-motion:reduce) { #join { animation:none } #light { transition:none } }
+@media (prefers-reduced-motion:reduce) { #lines { animation:none !important } }
 @media (hover:hover) { button:hover { filter:brightness(1.15) } }

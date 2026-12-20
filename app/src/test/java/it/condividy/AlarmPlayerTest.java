@@ -30,4 +30,31 @@ public class AlarmPlayerTest {
         AlarmPlayer.mix(mono, 'R', .1, out);
         assertEquals(7, out[0]); assertEquals(7, out[1]);
     }
+
+    @Test public void rmsIsScaledClampedAndSkipsCutSamples() {
+        short[] pcm = new short[3840];
+        assertEquals(0, AlarmPlayer.rms(pcm, 0), 0);
+        java.util.Arrays.fill(pcm, 1920, 3840, (short) 4096);
+        assertEquals(.5, AlarmPlayer.rms(pcm, 1920), 1e-9); // 4096/32768 * 4
+        java.util.Arrays.fill(pcm, (short) 32767);
+        assertEquals(1, AlarmPlayer.rms(pcm, 0), 0);
+    }
+
+    @Test public void toneRemovesBassKeepsMidsAndSoftensPeaks() {
+        assertEquals(.3, AlarmPlayer.soft(.3), 0);
+        assertTrue(AlarmPlayer.soft(2) < 1 && AlarmPlayer.soft(2) > .9);
+        assertEquals(-AlarmPlayer.soft(.8), AlarmPlayer.soft(-.8), 0);
+        assertTrue(peak(40) < 2500);   // 40 Hz: mostly removed
+        assertTrue(peak(1000) > 6000); // 1 kHz: kept (input 10000 * .8)
+    }
+
+    private static int peak(double hz) {
+        AlarmPlayer.Tone t = new AlarmPlayer.Tone();
+        int max = 0;
+        for (int i = 0; i < 48000; i++) {
+            int v = t.apply((short) (10000 * Math.sin(2 * Math.PI * hz * i / 48000)));
+            if (i > 24000) max = Math.max(max, Math.abs(v));
+        }
+        return max;
+    }
 }

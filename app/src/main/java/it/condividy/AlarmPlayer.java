@@ -15,6 +15,10 @@ final class AlarmPlayer implements LanServer.Target {
     private volatile boolean open = true, flushed;
     private volatile double trim, volume = 1;
     private volatile char channel = 'S';
+    // {pts ms, rms 0..1} of written packets, so the UI can follow what is heard right now.
+    private final ConcurrentLinkedQueue<double[]> levels = new ConcurrentLinkedQueue<>();
+    private double heard, heardAt;
+    private final Tone toneL = new Tone(), toneR = new Tone(); // player thread only
 
     AlarmPlayer(java.util.function.Consumer<String> onError) {
         this.onError = onError;
@@ -33,6 +37,7 @@ final class AlarmPlayer implements LanServer.Target {
 
     void flush() {
         queue.clear();
+        levels.clear();
         flushed = true;
     }
 
@@ -41,9 +46,41 @@ final class AlarmPlayer implements LanServer.Target {
         thread.interrupt();
     }
 
+    /** Loudness (0..1) of the audio playing now; 0 after 100 ms without audio. Call from one thread. */
+    double level() {
+        double now = System.nanoTime() / 1e6;
+        for (double[] l; (l = levels.peek()) != null && l[0] <= now; levels.poll()) { heard = l[1]; heardAt = l[0]; }
+        return now - heardAt > 100 ? 0 : heard;
+    }
+
+    static double rms(short[] pcm, int from) {
+        double sum = 0;
+        for (int i = from; i < pcm.length; i++) sum += (double) pcm[i] * pcm[i];
+        return Math.min(1, Math.sqrt(sum / Math.max(1, pcm.length - from)) / 32768 * 4);
+    }
+
     void setTrim(double ms) { trim = ms; }
     void setVolume(double v) { volume = Math.max(0, Math.min(1, v)); }
     void setChannel(char c) { if (c == 'L' || c == 'R' || c == 'S') channel = c; }
+
+    // Phone speakers distort on deep bass and on full-scale peaks. Same chain as speaker() in web/client.js:
+    // 120 Hz Butterworth high-pass, -2 dB, soft knee above half scale. No look-ahead, so no added latency.
+    static final class Tone {
+        private static final double W = 2 * Math.PI * 120 / 48000, COS = Math.cos(W), AL = Math.sin(W) / (2 * Math.sqrt(.5)),
+                A0 = 1 + AL, B0 = (1 + COS) / 2 / A0, B1 = -(1 + COS) / A0, A1 = -2 * COS / A0, A2 = (1 - AL) / A0;
+        private double x1, x2, y1, y2;
+
+        short apply(short in) {
+            double x = in / 32768.0, y = B0 * x + B1 * x1 + B0 * x2 - A1 * y1 - A2 * y2;
+            x2 = x1; x1 = x; y2 = y1; y1 = y;
+            return (short) Math.round(soft(y * .8) * 32767);
+        }
+    }
+
+    static double soft(double v) {
+        double a = Math.abs(v);
+        return a <= .5 ? v : Math.signum(v) * (.5 + .5 * Math.tanh((a - .5) / .5));
+    }
 
     /** Converts a stereo (7688 B) or mono (3848 B) packet to 1920 interleaved stereo frames; returns its pts. */
     static double mix(byte[] packet, char channel, double volume, short[] out) {
@@ -100,6 +137,7 @@ final class AlarmPlayer implements LanServer.Target {
                 byte[] packet = held;
                 held = null;
                 double pts = mix(packet, channel, volume, pcm) + trim;
+                for (int i = 0; i < pcm.length; i += 2) { pcm[i] = toneL.apply(pcm[i]); pcm[i + 1] = toneR.apply(pcm[i + 1]); }
                 // AudioTimestamp.nanoTime and the packet pts share the System.nanoTime clock.
                 double late = stamp.nanoTime / 1e6 + (written - stamp.framePosition) / 48.0 - pts;
                 int skip = 0;
@@ -117,6 +155,8 @@ final class AlarmPlayer implements LanServer.Target {
                 } else {
                     track.setPlaybackRate(rate(late));
                 }
+                levels.add(new double[]{pts, rms(pcm, skip * 2)});
+                if (levels.size() > 64) levels.poll();
                 written += write(track, pcm, skip * 2, pcm.length - skip * 2) / 2;
             }
         } catch (InterruptedException stopped) {

@@ -33,7 +33,7 @@ pari a metà della differenza.
 
 Internamente il master produce blocchi stereo da 40 ms (7 688 byte: Float64 con
 il timestamp, poi 1 920 coppie L,R Int16 a 48 kHz). Il server li converte per
-ogni satellite in un messaggio binario IMA ADPCM mono da 972 byte, little-endian.
+ogni satellite in un messaggio binario mono. Fino a 8 satelliti è PCM da 3 848 byte (stesso formato dei blocchi di calibrazione); oltre, IMA ADPCM da 972 byte, little-endian:
 
 | Posizione in byte | Formato | Contenuto |
 |---|---|---|

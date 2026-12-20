@@ -1,7 +1,6 @@
 package it.condividy;
 
 import android.animation.ValueAnimator;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.*;
 import android.os.Bundle;
@@ -9,7 +8,6 @@ import android.text.*;
 import android.util.TypedValue;
 import android.view.*;
 import android.view.accessibility.AccessibilityNodeInfo;
-import android.widget.*;
 import java.util.*;
 import java.util.function.Consumer;
 
@@ -25,12 +23,16 @@ final class OrbitView extends View {
         void cycleNetwork();
         void shareQr();
         void help();
+        double level(); // loudness heard on this phone now, 0..1
     }
 
     static final int BG = 0xff050506, FG = 0xfff5f5f7, MUTED = 0xff77777f, MINT = 0xff78f3c1, VIOLET = 0xff8f7bff, CYAN = 0xff5fd6ff;
     private static final float MAXD = 1.35f, MIND = .55f;
-    private static final int NONE = 0, DOT = 1, CORE = 2, SWIPE = 3, ARC = 4, MULTI = 5, DONE = 6, HELP = 7;
-    private static final int A_QR = 0x01000001, A_MUSIC = 0x01000002, A_CAL = 0x01000003, A_HELP = 0x01000004, A_SAT = 0x01000100;
+    private static final int NONE = 0, DOT = 1, CORE = 2, SWIPE = 3, ARC = 4, MULTI = 5, DONE = 6, HELP = 7, PANEL = 8, VOL = 9;
+    private static final int A_QR = 0x01000001, A_MUSIC = 0x01000002, A_CAL = 0x01000003, A_HELP = 0x01000004, A_SAT = 0x01000100,
+            A_CH = 0x01000200, A_UP = 0x01000210, A_DOWN = 0x01000211, A_CLOSE = 0x01000212;
+    private static final String[] CH_NAME = {"Sinistra", "Stereo", "Destra"};
+    private static final char[] CH = {'L', 'S', 'R'};
     private static final String[] SRC = {"App", "File", "Link", "Click"};
 
     private static final class Sat { String key, label; boolean me; float[] pos; } // pos = {angle deg from top, distance / ring}
@@ -46,8 +48,12 @@ final class OrbitView extends View {
     private final RectF rect = new RectF(), ipRect = new RectF(), playRect = new RectF(), nextRect = new RectF(), stopRect = new RectF();
     private final Path path = new Path();
     private final int slop;
-    private float cx, cy, R, qrT, arcT;
-    private ValueAnimator qrAnim, arcAnim;
+    private float cx, cy, R, qrT, arcT, panelT, lvl;
+    private ValueAnimator qrAnim, arcAnim, panelAnim;
+    private Sat panel; // satellite being edited in the bottom panel
+    private final int[] waveColor = new int[32];
+    private final RectF volRect = new RectF();
+    private final RectF[] chRect = {new RectF(), new RectF(), new RectF()};
     private Bitmap qr;
     private String ip, now, message;
     private boolean paused, canNext, hudHidden;
@@ -59,7 +65,7 @@ final class OrbitView extends View {
     private final Runnable longTap = () -> {
         Sat s = drag;
         if (moved) return;
-        if (mode == DOT && s != null) { mode = DONE; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); adjust(s); }
+        if (mode == DOT && s != null) { mode = DONE; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); open(s); }
         else if (mode == CORE) { mode = DONE; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); OrbitView.this.host.shareQr(); }
     };
     private final Runnable longTwo = () -> {
@@ -75,6 +81,14 @@ final class OrbitView extends View {
         slop = ViewConfiguration.get(c).getScaledTouchSlop();
         setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
         setContentDescription("Condividy");
+        for (int i = 0; i < 32; i++) waveColor[i] = hsl(154 + 33 * i / 31f, .8f, .73f - .32f * i / 31f);
+    }
+
+    private static int hsl(float h, float s, float l) {
+        float c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(h / 60 % 2 - 1)), m = l - c / 2;
+        float[] rgb = h < 60 ? new float[]{c, x, 0} : h < 120 ? new float[]{x, c, 0} : h < 180 ? new float[]{0, c, x}
+                : h < 240 ? new float[]{0, x, c} : h < 300 ? new float[]{x, 0, c} : new float[]{c, 0, x};
+        return Color.rgb(Math.round((rgb[0] + m) * 255), Math.round((rgb[1] + m) * 255), Math.round((rgb[2] + m) * 255));
     }
 
     private static Shader halo(int c) { return new RadialGradient(0, 0, 1, c, c & 0xffffff, Shader.TileMode.CLAMP); }
@@ -167,6 +181,10 @@ final class OrbitView extends View {
         c.drawColor(BG);
         glow(c, haloV, cx, cy, R * 1.8f, (int) (46 * (1 - qrT)));
         glow(c, haloC, cx, cy, R * 1.8f, (int) (52 * qrT));
+        boolean playing = now != null && !paused;
+        lvl = Math.max((float) host.level(), lvl * .86f);
+        drawWave(c, w, playing ? .18f + 1.05f * lvl : .45f);
+        if (mode == DOT && moved && drag != null) drawZones(c);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(dp);
         int[] rc = {0xff2a2a30, 0xff1a1a1f, 0xff121216};
@@ -192,7 +210,58 @@ final class OrbitView extends View {
             text(c, "?", w - dp * 28, dp * 28 + 4 * sp, 12, MUTED, 2, Paint.Align.CENTER, 0);
         }
         if (arcT > 0) drawArc(c, w, h);
+        if (panelT > 0) drawPanel(c, w, h);
+        if (playing || lvl > .01f) postInvalidateOnAnimation();
     }
+
+    // The Condividy logo: 32 curves crossing at the core, as on the satellites; height follows the music.
+    private void drawWave(Canvas c, float w, float amp) {
+        float k = w / 360, a = amp * k;
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(dp * .9f);
+        for (int i = 0; i < 32; i++) {
+            float t = i / 31f, b = -150 + 350 * t;
+            path.rewind();
+            path.moveTo(2 * k, cy + (3 - 14 * t) * a);
+            path.cubicTo(74 * k, cy + (2 + 80 * t) * a, 95 * k, cy + (b - 101) * a, 180 * k, cy);
+            path.cubicTo(265 * k, cy + (101 - b) * a, 286 * k, cy + (-146 + 285 * t) * a, 358 * k, cy + (-6 + 18 * t) * a);
+            p.setColor(waveColor[i]);
+            p.setAlpha((int) ((90 + 120 * lvl) * (1 - qrT) * (1 - .7f * panelT)));
+            c.drawPath(path, p);
+        }
+        p.setStyle(Paint.Style.FILL);
+        p.setStrokeWidth(dp);
+    }
+
+    // While dragging: show where Sinistra / Stereo / Destra are and how far is silence.
+    private void drawZones(Canvas c) {
+        float r = MAXD * R + dp * 18;
+        rect.set(cx - r, cy - r, cx + r, cy + r);
+        char cur = channelOf(drag.pos[0]);
+        float[][] arcs = {{120, 120}, {-120, 60}, {60, 60}, {-60, 120}}; // L, S top, S bottom, R (android degrees)
+        char[] of = {'L', 'S', 'S', 'R'};
+        int[] col = {MINT, FG, FG, VIOLET};
+        for (int i = 0; i < 4; i++) {
+            p.setColor(col[i]);
+            p.setAlpha(of[i] == cur ? 34 : 10);
+            c.drawArc(rect, arcs[i][0], arcs[i][1], true, p);
+        }
+        p.setStyle(Paint.Style.STROKE);
+        p.setColor(0x33ffffff);
+        p.setPathEffect(new DashPathEffect(new float[]{dp * 3, dp * 4}, 0));
+        c.drawCircle(cx, cy, MAXD * R, p);
+        p.setPathEffect(null);
+        p.setStyle(Paint.Style.FILL);
+        text(c, "STEREO", cx, cy - r - dp * 6, 9, cur == 'S' ? FG : MUTED, 2, Paint.Align.CENTER, .2f);
+        float[] q = xy(drag);
+        text(c, describe(drag), q[0], q[1] - dp * 20, 12, FG, 1, Paint.Align.CENTER, 0);
+    }
+
+    private static String describe(char ch, double v) {
+        return (ch == 'L' ? "Sinistra" : ch == 'R' ? "Destra" : "Stereo") + " · " + Math.round(v * 100) + "%";
+    }
+
+    private String describe(Sat s) { return describe(channelOf(s.pos[0]), volumeOf(s.pos[1])); }
 
     private void drawSat(Canvas c, Sat s) {
         float[] q = xy(s);
@@ -208,6 +277,9 @@ final class OrbitView extends View {
         }
         String l = s.label.length() > 12 ? s.label.substring(0, 11) + "…" : s.label;
         text(c, l, q[0], q[1] + r + dp * 13, 10, s.me ? MINT : MUTED, 0, Paint.Align.CENTER, 0);
+        char ch = channelOf(s.pos[0]);
+        long v = Math.round(volumeOf(s.pos[1]) * 100);
+        text(c, (ch == 'L' ? "SX" : ch == 'R' ? "DX" : "ST") + (v < 100 ? " " + v + "%" : ""), q[0], q[1] + r + dp * 25, 8, 0xff55555c, 2, Paint.Align.CENTER, .1f);
     }
 
     private void drawCore(Canvas c) {
@@ -266,6 +338,10 @@ final class OrbitView extends View {
                     x, y, 18, FG, 1, Paint.Align.LEFT, -.02f);
             y += dp * 24;
             if (n == 0) y += dp * 20;
+            else {
+                text(c, "Tocca un satellite per regolarlo", x, y - dp * 4, 11, MUTED, 2, Paint.Align.LEFT, 0);
+                y += dp * 18;
+            }
         }
         if (qrT > .5f || qr == null && n == 0) {
             text(c, ip == null ? "Attiva Wi-Fi o hotspot e tocca qui" : ip + "  ·  cambia", x, y, 12, MINT, 2, Paint.Align.LEFT, 0);
@@ -366,6 +442,70 @@ final class OrbitView extends View {
         }
     }
 
+    // Bottom panel to set one satellite: same look as the music arc, no system dialog.
+    private float panelH() { return dp * 270; }
+
+    private void drawPanel(Canvas c, float w, float h) {
+        p.setColor(0xff000000);
+        p.setAlpha((int) (150 * panelT));
+        c.drawRect(0, 0, w, h, p);
+        float top = h - panelH() * panelT, pad = dp * 24;
+        p.setColor(0xff15151a);
+        rect.set(0, top, w, h + dp * 40);
+        c.drawRoundRect(rect, dp * 28, dp * 28, p);
+        p.setColor(0xff3a3a40);
+        c.drawRoundRect(w / 2 - dp * 18, top + dp * 10, w / 2 + dp * 18, top + dp * 14, dp * 2, dp * 2, p);
+        Sat s = panel;
+        if (s == null) return;
+        text(c, s.me ? "QUESTO TELEFONO" : "SATELLITE", pad, top + dp * 40, 9, MINT, 2, Paint.Align.LEFT, .15f);
+        text(c, s.label, pad, top + dp * 66, 22, FG, 1, Paint.Align.LEFT, -.02f);
+        char cur = channelOf(s.pos[0]);
+        float cr = dp * 26, cy0 = top + dp * 122;
+        for (int i = 0; i < 3; i++) {
+            float x = w * (.22f + .28f * i);
+            boolean on = CH[i] == cur;
+            chRect[i].set(x - cr * 1.6f, cy0 - cr * 1.3f, x + cr * 1.6f, cy0 + cr + dp * 26);
+            p.setColor(on ? FG : 0xff34343b);
+            p.setStyle(on ? Paint.Style.FILL : Paint.Style.STROKE);
+            p.setStrokeWidth(dp * 1.2f);
+            c.drawCircle(x, cy0, cr, p);
+            // glyph: the half of the circle that sounds
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(on ? BG : 0xffe0e0e6);
+            float g = cr * .42f;
+            rect.set(x - g, cy0 - g, x + g, cy0 + g);
+            if (CH[i] == 'S') c.drawCircle(x, cy0, g, p);
+            else c.drawArc(rect, CH[i] == 'L' ? 90 : -90, 180, true, p);
+            text(c, CH_NAME[i], x, cy0 + cr + dp * 20, 12, on ? FG : 0xffcfcfd6, 0, Paint.Align.CENTER, 0);
+        }
+        double v = volumeOf(s.pos[1]);
+        float vy = top + dp * 222;
+        text(c, "Volume", pad, vy - dp * 16, 12, 0xffcfcfd6, 0, Paint.Align.LEFT, 0);
+        text(c, Math.round(v * 100) + "%", w - pad, vy - dp * 16, 12, FG, 2, Paint.Align.RIGHT, 0);
+        volRect.set(pad, vy - dp * 14, w - pad, vy + dp * 22);
+        float x0 = pad, x1 = w - pad, kx = x0 + (float) v * (x1 - x0);
+        p.setColor(0xff2a2a30);
+        c.drawRoundRect(x0, vy + dp * 2, x1, vy + dp * 6, dp * 2, dp * 2, p);
+        p.setShader(new LinearGradient(x0, 0, x1, 0, MINT, VIOLET, Shader.TileMode.CLAMP));
+        c.drawRoundRect(x0, vy + dp * 2, Math.max(x0 + dp * 4, kx), vy + dp * 6, dp * 2, dp * 2, p);
+        p.setShader(null);
+        p.setColor(FG);
+        c.drawCircle(kx, vy + dp * 4, dp * 10, p);
+    }
+
+    private void open(Sat s) {
+        panel = s;
+        panelAnim = anim(panelAnim, panelT, 1, v -> panelT = v);
+        announceForAccessibility(s.label + ": " + describe(s));
+    }
+
+    private void close() { panelAnim = anim(panelAnim, panelT, 0, v -> panelT = v); }
+
+    private void volumeAt(float x) {
+        double v = Math.max(0, Math.min(1, (x - volRect.left) / volRect.width()));
+        set(panel, channelOf(panel.pos[0]), v);
+    }
+
     // ---- animation
     private ValueAnimator anim(ValueAnimator old, float from, float to, Consumer<Float> set) {
         if (old != null) old.cancel();
@@ -411,6 +551,11 @@ final class OrbitView extends View {
         moved = false;
         drag = null;
         mode = NONE;
+        if (panelT > .5f) {
+            mode = volRect.contains(x, y) ? VOL : PANEL;
+            if (mode == VOL) volumeAt(x);
+            return;
+        }
         if (arcT > .5f) { mode = ARC; return; }
         if (Math.hypot(x - (getWidth() - dp * 28), y - dp * 28) < dp * 26) { mode = HELP; return; }
         Sat s = hit(x, y);
@@ -454,6 +599,11 @@ final class OrbitView extends View {
         } else if (mode == SWIPE) {
             arcT = Math.max(0, Math.min(1, (dy0 - y) / (getHeight() * .4f)));
             invalidate();
+        } else if (mode == VOL && panel != null) {
+            volumeAt(x);
+        } else if (mode == PANEL && y - dy0 > dp * 60) {
+            mode = DONE;
+            close();
         } else if (mode == ARC && y - dy0 > dp * 60) {
             mode = DONE;
             animArc(0);
@@ -468,6 +618,11 @@ final class OrbitView extends View {
         mode = NONE;
         drag = null;
         if (m == DOT && moved && d != null) { push(d); invalidate(); }
+        else if (m == DOT && d != null) open(d);
+        else if (m == PANEL && !moved) {
+            if (y < getHeight() - panelH()) close();
+            else for (int i = 0; i < 3; i++) if (chRect[i].contains(x, y)) set(panel, CH[i], volumeOf(panel.pos[1]));
+        }
         else if (m == CORE && !moved) animQr(qrT < .5f ? 1 : 0);
         else if (m == HELP && !moved) host.help();
         else if (m == SWIPE) animArc(arcT > .3f ? 1 : 0);
@@ -486,39 +641,6 @@ final class OrbitView extends View {
 
     private void push(Sat s) { host.sat(s.key, channelOf(s.pos[0]), volumeOf(s.pos[1])); }
 
-    // Accessible alternative to dragging.
-    private void adjust(Sat s) {
-        Context ctx = getContext();
-        LinearLayout col = new LinearLayout(ctx);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding((int) (dp * 24), (int) (dp * 12), (int) (dp * 24), 0);
-        RadioGroup g = new RadioGroup(ctx);
-        String[] names = {"Sinistra", "Stereo", "Destra"};
-        char[] ch = {'L', 'S', 'R'};
-        for (int i = 0; i < 3; i++) {
-            RadioButton r = new RadioButton(ctx);
-            r.setId(i + 1);
-            r.setText(names[i]);
-            g.addView(r);
-        }
-        g.check(new String(ch).indexOf(channelOf(s.pos[0])) + 1);
-        SeekBar b = new SeekBar(ctx);
-        b.setMax(100);
-        b.setProgress((int) Math.round(volumeOf(s.pos[1]) * 100));
-        b.setContentDescription("Volume");
-        col.addView(g);
-        col.addView(b);
-        g.setOnCheckedChangeListener((gr, id) -> set(s, ch[id - 1], b.getProgress() / 100.0));
-        b.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar bar, int v, boolean user) {
-                if (user) set(s, channelOf(s.pos[0]), v / 100.0);
-            }
-            public void onStartTrackingTouch(SeekBar bar) {}
-            public void onStopTrackingTouch(SeekBar bar) {}
-        });
-        new AlertDialog.Builder(ctx).setTitle(s.label).setView(col).setPositiveButton("Chiudi", null).show();
-    }
-
     private void set(Sat s, char c, double v) {
         if (channelOf(s.pos[0]) != c) s.pos[0] = c == 'L' ? -90 : c == 'R' ? 90 : 0;
         s.pos[1] = v >= 1 ? 1 : (float) (1 + (1 - v) * (MAXD - 1));
@@ -535,6 +657,12 @@ final class OrbitView extends View {
         info.addAction(new AccessibilityNodeInfo.AccessibilityAction(A_HELP, "Guida"));
         for (int i = 0; i < sats.size(); i++)
             info.addAction(new AccessibilityNodeInfo.AccessibilityAction(A_SAT + i, "Regola " + sats.get(i).label));
+        if (panelT > .5f && panel != null) {
+            for (int i = 0; i < 3; i++) info.addAction(new AccessibilityNodeInfo.AccessibilityAction(A_CH + i, CH_NAME[i]));
+            info.addAction(new AccessibilityNodeInfo.AccessibilityAction(A_UP, "Alza volume"));
+            info.addAction(new AccessibilityNodeInfo.AccessibilityAction(A_DOWN, "Abbassa volume"));
+            info.addAction(new AccessibilityNodeInfo.AccessibilityAction(A_CLOSE, "Chiudi"));
+        }
     }
 
     @Override public boolean performAccessibilityAction(int action, Bundle args) {
@@ -542,7 +670,11 @@ final class OrbitView extends View {
         else if (action == A_MUSIC) animArc(1);
         else if (action == A_CAL) host.calibrate();
         else if (action == A_HELP) host.help();
-        else if (action >= A_SAT && action - A_SAT < sats.size()) adjust(sats.get(action - A_SAT));
+        else if (action >= A_SAT && action - A_SAT < sats.size()) open(sats.get(action - A_SAT));
+        else if (panel != null && action >= A_CH && action < A_CH + 3) set(panel, CH[action - A_CH], volumeOf(panel.pos[1]));
+        else if (panel != null && (action == A_UP || action == A_DOWN))
+            set(panel, channelOf(panel.pos[0]), Math.max(0, Math.min(1, volumeOf(panel.pos[1]) + (action == A_UP ? .1 : -.1))));
+        else if (action == A_CLOSE) close();
         else return super.performAccessibilityAction(action, args);
         return true;
     }

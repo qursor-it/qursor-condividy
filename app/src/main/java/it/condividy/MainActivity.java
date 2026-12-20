@@ -137,6 +137,8 @@ public final class MainActivity extends Activity implements AudioEngine.Sink, Or
         showNetwork();
     }
 
+    public double level() { return alarm == null ? 0 : alarm.level(); }
+
     public void help() {
         if (guide != null) return;
         guide = new Guide(this, orbit, () -> {

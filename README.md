@@ -21,7 +21,9 @@
   <a href="#contribuisci">Contribuisci</a>
 </p>
 
-![Condividy in azione. Da sinistra, il master Android, l’ingresso via QR e la regolazione sul ricevitore.](preview/condividy.png)
+<p align="center">
+  <img src="preview/satellite.png" width="300" alt="La pagina di un satellite: il logo a onde, che si muove a tempo con la musica, e il pulsante Ascolta.">
+</p>
 
 ## Provalo subito
 
@@ -41,6 +43,8 @@
 | **File** | Uno o più brani locali in coda (MP3, AAC, WAV…), con Pausa, Avanti e Stop |
 | **Link** | Web radio o podcast da un URL http/https diretto |
 | **App** | Audio di un’altra app che consente la cattura (Spotify, YouTube…) |
+
+Per suonare pulito sugli altoparlanti dei telefoni, master e satelliti applicano la stessa catena: via i bassi sotto 120 Hz, −2 dB e picchi ammorbiditi invece che tagliati. Non usa compressori con anticipo, quindi non sposta la sincronia. Fino a 8 satelliti l’audio viaggia senza compressione; oltre, passa all’ADPCM per risparmiare banda.
 
 Il master suona sempre dal canale Sveglia, insieme ai satelliti. Chi si unisce a metà ascolta dal punto corrente. **Stop** ferma la sorgente e lascia aperta la sessione. Chiudi l’attività Android per spegnere il server. Alla riapertura il QR cambia.
 
@@ -109,7 +113,7 @@ flowchart LR
 <summary><strong>Decision log · Trasporto, buffer e correzione della deriva</strong></summary>
 
 - Android nativo per servizio, cattura, decoder e riproduzione del master (AudioTrack sul canale Sveglia). Il PC riutilizza lo stesso server Java.
-- WebSocket con IMA ADPCM mono a 48 kHz, circa 0,19 Mbit/s per satellite, con il canale (sinistro, destro o mix) scelto dal server. Il decoder sta in poche righe di JavaScript ed evita dipendenze da codec e buffer WebRTC variabili. Il costo cresce linearmente. Una coda limitata per connessione evita che un ricevitore lento blocchi gli altri.
+- WebSocket con PCM mono a 48 kHz (0,77 Mbit/s) fino a 8 satelliti, poi IMA ADPCM (circa 0,19 Mbit/s) per satellite, con il canale (sinistro, destro o mix) scelto dal server. Il decoder sta in poche righe di JavaScript ed evita dipendenze da codec e buffer WebRTC variabili. Il costo cresce linearmente. Una coda limitata per connessione evita che un ricevitore lento blocchi gli altri.
 - Anticipo fisso di 650 ms per tutti. Un buffer adattivo indipendente potrebbe spostare un solo telefono. I pacchetti tardivi vengono scartati. Su reti congestionate si possono sentire interruzioni.
 - Ping ogni 10 ms nella fase iniziale, poi ogni 80 ms. Dopo almeno 350 ms si usano i ritardi minimi delle due direzioni in una finestra di 60 s. Il confronto fra le due metà della finestra stima la deriva del clock. Web Audio usa getOutputTimestamp quando disponibile, altrimenti stima la latenza dalle API esposte. Una correzione proporzionale e integrale entro ±0,4% assorbe la deriva audio.
 - HTTP locale per evitare certificati e dipendenze esterne. Il microfono nativo del master consente la calibrazione senza permessi nei browser. Il trim manuale resta disponibile. Su Safari e Chrome mobili la sospensione in background resta possibile.
