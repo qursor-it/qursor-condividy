@@ -24,10 +24,9 @@ final class AlarmPlayer {
         thread.interrupt();
     }
 
-    // Samples to insert (> 0) or skip (< 0) so a packet starts at pts. Timestamp jitter under 2 ms is ignored.
-    static int correction(double pts, double playAt) {
-        double ms = pts - playAt;
-        return Math.abs(ms) < 2 ? 0 : (int) Math.round(ms * 48);
+    // Sample rate that pulls a small error back without cutting the waveform: late (> 0) plays faster.
+    static int rate(double lateMs) {
+        return 48000 + (int) Math.round(Math.max(-48, Math.min(48, lateMs * 4)));
     }
 
     private void run() {
@@ -45,6 +44,7 @@ final class AlarmPlayer {
             short[] silence = new short[480], pcm = new short[1920];
             AudioTimestamp stamp = new AudioTimestamp();
             long written = 0;
+            boolean locked = false;
             byte[] held = null;
             track.play();
             while (open) {
@@ -52,23 +52,30 @@ final class AlarmPlayer {
                 if (held == null || !track.getTimestamp(stamp)) {
                     // Never underrun: a running track keeps its frame/time mapping valid between packets.
                     written += write(track, silence, 0, silence.length);
+                    locked = false;
                     continue;
                 }
                 ByteBuffer in = ByteBuffer.wrap(held).order(ByteOrder.LITTLE_ENDIAN);
                 held = null;
                 double pts = in.getDouble();
                 // AudioTimestamp.nanoTime and the packet pts share the System.nanoTime clock.
-                double playAt = stamp.nanoTime / 1e6 + (written - stamp.framePosition) / 48.0;
-                int shift = correction(pts, playAt);
-                if (shift <= -pcm.length || shift > 96000) continue; // already late, or implausibly far
-                in.asShortBuffer().get(pcm);
-                // shortcut: drift is fixed with silence/skips (rare clicks), upgrade to rate control like web/sync.js if audible.
-                for (int left = shift; left > 0; ) {
-                    int n = write(track, silence, 0, Math.min(left, silence.length));
-                    left -= n;
-                    written += n;
+                double late = stamp.nanoTime / 1e6 + (written - stamp.framePosition) / 48.0 - pts;
+                int skip = 0;
+                if (!locked || Math.abs(late) > 20) {
+                    // Hard align only at start or after a gap; afterwards packets are written back to back.
+                    if (late >= 40 || late < -2000) continue;
+                    for (int left = (int) Math.round(-late * 48); left > 0; ) {
+                        int n = write(track, silence, 0, Math.min(left, silence.length));
+                        left -= n;
+                        written += n;
+                    }
+                    skip = (int) Math.max(0, Math.round(late * 48));
+                    track.setPlaybackRate(48000);
+                    locked = true;
+                } else {
+                    track.setPlaybackRate(rate(late));
                 }
-                int skip = Math.max(0, -shift);
+                in.asShortBuffer().get(pcm);
                 written += write(track, pcm, skip, pcm.length - skip);
             }
         } catch (InterruptedException stopped) {

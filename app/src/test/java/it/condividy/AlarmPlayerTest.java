@@ -4,10 +4,11 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class AlarmPlayerTest {
-    @Test public void correctionInsertsSkipsOrIgnoresJitter() {
-        assertEquals(0, AlarmPlayer.correction(1000, 998.5));
-        assertEquals(0, AlarmPlayer.correction(1000, 1001.9));
-        assertEquals(650 * 48, AlarmPlayer.correction(1650, 1000));
-        assertEquals(-5 * 48, AlarmPlayer.correction(1000, 1005));
+    @Test public void rateCorrectsSmoothlyAndIsBounded() {
+        assertEquals(48000, AlarmPlayer.rate(0));
+        assertEquals(48004, AlarmPlayer.rate(1));
+        assertEquals(47992, AlarmPlayer.rate(-2));
+        assertEquals(48048, AlarmPlayer.rate(500));
+        assertEquals(47952, AlarmPlayer.rate(-500));
     }
 }
