@@ -22,7 +22,12 @@
 </p>
 
 <p align="center">
-  <img src="preview/satellite.png" width="300" alt="La pagina di un satellite: il logo a onde, che si muove a tempo con la musica, e il pulsante Ascolta.">
+  <a href="preview/v2/orbita.png"><img src="preview/v2/orbita.png" width="31%" alt="Orbita sul master Android con il metronomo attivo e un satellite sul canale destro"></a>
+  <a href="preview/v2/ingresso.png"><img src="preview/v2/ingresso.png" width="31%" alt="Ingresso dal browser del satellite con il pulsante Ascolta"></a>
+  <a href="preview/v2/sincronizzazione.png"><img src="preview/v2/sincronizzazione.png" width="31%" alt="Satellite in ascolto con il cursore di sincronizzazione e i pulsanti da 0,1 ms"></a>
+</p>
+<p align="center">
+  <em>Condividy 2.0 · Orbita sul master, ingresso dal browser e sincronizzazione del satellite.</em>
 </p>
 
 ## Provalo subito
@@ -36,6 +41,18 @@
 > Usa una rete fidata. Audio e link di accesso viaggiano in chiaro. Chi ha il QR o può intercettare il traffico può ascoltare. Il server usa la porta TCP 8787 su tutte le interfacce. Evita di esporlo su Internet.
 
 ### Quale sorgente scegliere?
+
+<details>
+<summary>Vedi i comandi del master per sorgente, stereo e volume</summary>
+
+<p align="center">
+  <a href="preview/v2/sorgenti.png"><img src="preview/v2/sorgenti.png" width="40%" alt="Menu delle sorgenti App, File, Link e Click"></a>
+  <a href="preview/v2/stereo.png"><img src="preview/v2/stereo.png" width="40%" alt="Pannello del satellite con il canale destro selezionato e il volume al 100%"></a>
+</p>
+
+Tocca il centro dell’orbita per scegliere la sorgente. Tocca un satellite per regolarne il canale e il volume.
+
+</details>
 
 | Sorgente | Cosa ascolti |
 | --- | --- |
